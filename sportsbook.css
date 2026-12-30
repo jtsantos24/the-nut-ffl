@@ -895,3 +895,40 @@
   body.sb-sheet-open .sb-slipbar { display: none; }
   body.sb-hide-bar .sb-slipbar { display: none; }
 }
+
+/* Ensure global button resets in index.html/redesign.css never strip Sportsbook button fills */
+.sb-root button.sb-odd,
+.sb-root button.sb-propchoice {
+  background: #1b2b45 !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+}
+.sb-root button.sb-odd:hover:not(:disabled),
+.sb-root button.sb-propchoice:hover:not(:disabled) {
+  background: #233859 !important;
+  border-color: rgba(148, 163, 184, 0.48) !important;
+}
+.sb-root button.sb-odd.is-picked,
+.sb-root button.sb-propchoice.is-picked {
+  background: rgba(52, 211, 153, 0.16) !important;
+  border-color: #34d399 !important;
+}
+.sb-root button.sb-primary {
+  background: #10b981 !important;
+  color: #04130d !important;
+  border: 1px solid #34d399 !important;
+  font-weight: 700 !important;
+}
+.sb-root button.sb-primary:hover:not(:disabled) {
+  background: #34d399 !important;
+}
+.sb-root button.sb-primary:disabled {
+  background: #1e293b !important;
+  color: #94a3b8 !important;
+  border-color: rgba(148, 163, 184, 0.2) !important;
+  cursor: not-allowed !important;
+}
+button.sb-slipbar {
+  background: #132036 !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.55) !important;
+}
