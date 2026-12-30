@@ -13,11 +13,11 @@
     transactions: { label: "Moves / Transactions",          tab: "more" },
     draft:        { label: "Moves / Draft",                 tab: "more" },
     franchise:    { label: "My Team / My Franchise",        tab: "team" },
-    faab:         { label: "My Team / FAAB Betting",        tab: "betting" },
+    faab:         { label: "My Team / Sportsbook",          tab: "betting" },
     records:      { label: "History / Record Book",         tab: "more" },
     awards:       { label: "History / Awards",              tab: "more" },
     timeline:     { label: "History / Timeline",            tab: "more" },
-    props:        { label: "Season / Props",                tab: "season" },
+    props:        { label: "My Team / Sportsbook",          tab: "betting" },
     players:      { label: "Moves / Players",               tab: "more" },
     lineup:       { label: "My Team / Lineup",              tab: "team" },
     waivers:      { label: "My Team / Waivers",             tab: "team" },
@@ -47,6 +47,8 @@
     teams:        { page: "franchise",    sub: "franchise-all" },
     faab:         { page: "faab",         sub: "faab-book" },
     betting:      { page: "faab",         sub: "faab-book" },
+    sportsbook:   { page: "faab",         sub: "faab-book" },
+    props:        { page: "faab",         sub: "faab-props" },
     bonus:        { page: "faab",         sub: "faab-bonus" },
     records:      { page: "records",      sub: "records-book" },
     champions:    { page: "records",      sub: "records-book" },
@@ -385,9 +387,10 @@
     const panels = pageEl.querySelectorAll(".ds-subpanel[data-sub]");
     if (!btns.length) return;
     const chosen = subKey || btns[0].dataset.sub;
-    btns.forEach(b => b.classList.toggle("active", b.dataset.sub === chosen));
+    const domSub = (pageKey === "faab" && chosen === "faab-props") ? "faab-book" : chosen;
+    btns.forEach(b => b.classList.toggle("active", b.dataset.sub === domSub));
     panels.forEach(p => {
-      p.style.display = (p.dataset.sub === chosen) ? "block" : "none";
+      p.style.display = (p.dataset.sub === domSub) ? "block" : "none";
     });
     window.dispatchEvent(new CustomEvent("ds-page-changed", { detail: { page: pageKey, sub: chosen } }));
   }
@@ -404,6 +407,8 @@
   function aliasForSubTab(subKey) {
     if (subKey === "records-constitution") return "constitution";
     if (subKey === "nutcast-ledger") return "ledger";
+    if (subKey === "faab-props") return "props";
+    if (subKey === "faab-bonus") return "bonus";
     return null;
   }
 
@@ -1767,6 +1772,8 @@
         const lines = document.getElementById("powerLines");
         if (lines) lines.scrollIntoView({ behavior: "instant", block: "start" });
       }
+    } else if (key === "props" || key === "faab" || key === "betting" || key === "bonus" || key === "sportsbook") {
+      navigate(key, null, true);
     }
   });
 
