@@ -62,6 +62,9 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/league/" + LEAGUE_ID) return res.end(JSON.stringify(LEAGUE));
   if (url.pathname === "/league/" + LEAGUE_ID + "/users") return res.end(JSON.stringify(USERS));
   if (url.pathname === "/league/" + LEAGUE_ID + "/rosters") return res.end(JSON.stringify(ROSTERS));
+  if (process.argv.includes("--e2e-only") || process.argv.includes("--e2e")) {
+    if (url.pathname === "/league/" + LEAGUE_ID + "/traded_picks") return res.end("[]");
+  }
   if (url.pathname === "/state/nfl") return res.end(JSON.stringify({ season: "2026", week: 17 }));
   const m = url.pathname.match(/^\/league\/[^/]+\/matchups\/(\d+)$/);
   if (m) {
@@ -83,7 +86,7 @@ const child = spawn(
     "functions,firestore",
     "--project",
     "demo-nut-pr10",
-    "node scripts/test-sportsbook-server.mjs"
+    process.argv.includes("--e2e-only") ? "node scripts/test-sportsbook-e2e.mjs" : process.argv.includes("--e2e") ? "node scripts/test-sportsbook-server.mjs && node scripts/test-sportsbook-e2e.mjs" : "node scripts/test-sportsbook-server.mjs"
   ],
   {
     stdio: "inherit",

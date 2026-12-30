@@ -465,10 +465,16 @@
         }
         return sel;
       });
+      const slipWeeks = Array.from(new Set(submitted.map(function (p) { return Number(p.week); })));
+      if (slipWeeks.length !== 1 || !Number.isInteger(slipWeeks[0])) {
+        const err = { code: "invalid-slip" };
+        if (typeof showBettingToast === "function") showBettingToast(slipErrorMessage(err));
+        return Promise.reject(err);
+      }
       const reqBody = {
         ownerId: ownerId,
         season: season,
-        week: Number(board.week),
+        week: slipWeeks[0],
         selections: selections,
         requestId: typeof faabNewProofId === "function" ? faabNewProofId() : ("req_" + Date.now().toString(36))
       };
@@ -486,12 +492,9 @@
           return data;
         });
       }).then(function (data) {
-        const rememberPromise = rawPasscode
-          ? faabHashPasscode(rawPasscode).then(function (h) {
-              if (typeof faabRememberPasscodeHash === "function") faabRememberPasscodeHash(ownerId, h);
-            }).catch(function () {})
-          : Promise.resolve();
-        return rememberPromise.then(function () {
+        // Server mode never stores the passcode hash.
+        if (typeof faabForgetAllPasscodeHashes === "function") faabForgetAllPasscodeHashes();
+        return Promise.resolve().then(function () {
           const count = data.placedCount || state.picks.length;
           state.picks = [];
           state.sheetOpen = false;
@@ -1303,7 +1306,7 @@
       '<div class="sb-totalrow big"><span>Potential return</span><b>' + fmtNum(s.totalReturn) + ' FAAB</b></div></div>';
 
     const passcodeField = needsPasscode
-      ? '<label for="sbPasscodeInput" style="display:block;font-size:12px;color:var(--sb-slate);margin-top:8px">Team passcode (remembered on this device)</label>' +
+      ? '<label for="sbPasscodeInput" style="display:block;font-size:12px;color:var(--sb-slate);margin-top:8px">Team passcode' + (isServerMode() ? '' : ' (remembered on this device)') + '</label>' +
         '<input type="password" id="sbPasscodeInput" class="sb-dialogfield" autocomplete="current-password" placeholder="Enter your team passcode">'
       : '';
 

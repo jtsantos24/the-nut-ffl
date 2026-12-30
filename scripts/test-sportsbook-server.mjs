@@ -687,22 +687,95 @@ await test("pr10-3", "Correct passcode resets the owner failure counter before t
   await clearRateLimits();
 });
 
-await test("pr10-3", "Per-IP lockout after 30 wrong passcodes across different ownerIds; spoofed leading X-Forwarded-For ignored", async () => {
+await test("pr10-11", "Shared IP: 40 wrong passcodes across only two teams do not trigger an IP lock", async () => {
   await clearRateLimits();
-  let last = null;
   for (let i = 0; i < RL.IP_MAX_FAILURES; i++) {
-    last = await postFn("placeBets", {
-      ownerId: "ghost_owner_" + i, passcode: "guess", season: "2026", week: 17,
-      selections: [{ marketType: "spread", pickRosterId: 1, oppRosterId: 2, stake: 1 }]
-    }, { "X-Forwarded-For": "203.0.113." + i });
+    await RL.recordFailure(db, i % 2 === 0 ? "family_a" : "family_b", "127.0.0.1", Date.now());
+    await db.collection("sportsbook_rate_limits").doc(RL.ownerKey(i % 2 === 0 ? "family_a" : "family_b")).delete();
   }
-  assert.equal(last.status, 429);
-  const blocked = await postFn("placeBets", {
-    ownerId: "owner_alpha", passcode: PASS_ALPHA, season: "2026", week: 17,
-    selections: [{ marketType: "spread", pickRosterId: 1, oppRosterId: 2, stake: 1 }]
-  }, { "X-Forwarded-For": "198.51.100.77" });
-  assert.equal(blocked.status, 429);
+  const ip = (await db.collection("sportsbook_rate_limits").where("kind", "==", "ip").get()).docs[0]?.data();
+  assert.equal(ip.lockedUntilMs, 0);
+  assert.equal((await RL.checkLockout(db, "family_a", "127.0.0.1", Date.now())).locked, false);
+  await db.collection("faab_member_secrets").doc("family_a").set({ passcodeHash: sha256("family-a-pass") });
+  await db.collection("faab_accounts").doc("family_a").set({ ownerId: "family_a", available: 100, openStake: 0, settledNet: 0 });
+  const r = await postFn("placeBets", { ownerId: "family_a", passcode: "family-a-pass", season: "2026", week: 17, selections: [{ marketType: "spread", pickRosterId: 1, oppRosterId: 2, stake: 1 }] });
+  assert.equal(r.status, 200);
   await clearRateLimits();
+});
+
+await test("pr10-11", "Shared IP: 35 wrong passcodes (above the old limit of 30) across teams do not block anyone", async () => {
+  await clearRateLimits();
+  for (let i = 0; i < 35; i++) {
+    await RL.recordFailure(db, "family_typo_" + i, "127.0.0.1", Date.now());
+  }
+  const ip = (await db.collection("sportsbook_rate_limits").where("kind", "==", "ip").get()).docs[0]?.data();
+  assert.equal(ip.failures, 35);
+  assert.equal(ip.lockedUntilMs, 0);
+  await clearRateLimits();
+});
+
+await test("pr10-11", "Per-IP lockout blocks teams with repeated failures from that IP, not other teams on shared Wi-Fi", async () => {
+  await clearRateLimits();
+  const sel = [{ marketType: "spread", pickRosterId: 1, oppRosterId: 2, stake: 1 }];
+  await db.collection("faab_accounts").doc("owner_alpha").update({ available: 500 });
+  for (const [id, pass] of [["ip_target", "target-pass"], ["ip_typo", "typo-pass"], ["ip_clean", "clean-pass"]]) {
+    await db.collection("faab_member_secrets").doc(id).set({ passcodeHash: sha256(pass) });
+    await db.collection("faab_accounts").doc(id).set({ ownerId: id, available: 100, openStake: 0, settledNet: 0 });
+  }
+  const attempt = (ownerId, passcode, headers = {}) => postFn("placeBets", { ownerId, passcode, season: "2026", week: 17, selections: sel }, headers);
+
+  assert.equal((await attempt("ip_target", "bad")).status, 403);
+  assert.equal((await attempt("ip_target", "bad")).status, 403);
+  assert.equal((await attempt("ip_typo", "bad")).status, 403);
+  let last = null;
+  for (let i = 3; i < RL.IP_MAX_FAILURES; i++) {
+    last = await attempt("ghost_owner_" + i, "guess", { "X-Forwarded-For": "203.0.113." + i });
+  }
+  // ip_target is blocked because it failed twice from this IP.
+  const blocked = await attempt("ip_target", "target-pass", { "X-Forwarded-For": "198.51.100.77" });
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.data.code, "resource-exhausted");
+  const ip = (await db.collection("sportsbook_rate_limits").where("kind", "==", "ip").get()).docs[0]?.data();
+  assert.ok(ip.lockedUntilMs > Date.now());
+
+  // Other teams sharing the IP can still place bets.
+  const clean = await attempt("ip_clean", "clean-pass");
+  assert.equal(clean.status, 200);
+  const typo = await attempt("ip_typo", "typo-pass");
+  assert.equal(typo.status, 200);
+
+  // A new team that starts guessing from the locked IP gets blocked after its second failure.
+  assert.equal((await attempt("ip_new_target", "guess1")).status, 403);
+  assert.equal((await attempt("ip_new_target", "guess2")).status, 429);
+  assert.equal((await attempt("ip_new_target", "guess3")).status, 429);
+
+  // The lock expires.
+  const later = Date.now() + RL.LOCK_MS + 1000;
+  assert.equal((await RL.checkLockout(db, "ip_target", "127.0.0.1", later)).locked, false);
+  await clearRateLimits();
+});
+
+await test("pr10-12", "requestId is unique per team: same team replay is 409, another team can use the same id", async () => {
+  await clearRateLimits();
+  await db.collection("faab_member_secrets").doc("owner_delta").set({ passcodeHash: sha256("delta-pass") });
+  for (const id of ["owner_delta", "owner_alpha"]) {
+    await db.collection("faab_accounts").doc(id).set({ ownerId: id, available: 100, openStake: 0, settledNet: 0 });
+  }
+  const body = (ownerId, passcode, requestId) => ({ ownerId, passcode, requestId, season: "2026", week: 17, selections: [{ marketType: "spread", pickRosterId: 1, oppRosterId: 2, stake: 5 }] });
+  const a1 = await postFn("placeBets", body("owner_alpha", PASS_ALPHA, "shared_request_1"));
+  const d1 = await postFn("placeBets", body("owner_delta", "delta-pass", "shared_request_1"));
+  assert.equal(a1.status, 200);
+  assert.equal(d1.status, 200);
+  assert.equal((await postFn("placeBets", body("owner_alpha", PASS_ALPHA, "shared_request_1"))).status, 409);
+  assert.equal((await postFn("placeBets", body("owner_delta", "delta-pass", "shared_request_1"))).status, 409);
+  for (const id of ["owner_alpha", "owner_delta"]) {
+    assert.equal((await db.collection("faab_accounts").doc(id).get()).data().available, 95);
+    const docs = await db.collection("sportsbook_requests").where("ownerId", "==", id).get();
+    assert.equal(docs.docs.filter((d) => d.data().requestId === "shared_request_1").length, 1);
+  }
+  // Ambiguous concatenation must not collide.
+  assert.equal((await postFn("placeBets", body("owner_delta", "delta-pass", "__reserved__"))).status, 200);
+  assert.equal((await postFn("placeBets", body("owner_delta", "delta-pass", "."))).status, 200);
 });
 
 await test("pr10-3", "Rate-limit counters are not readable or writable by clients", async () => {
@@ -714,16 +787,33 @@ await test("pr10-3", "Rate-limit counters are not readable or writable by client
   await db.collection("sportsbook_rate_limits").doc("probe").delete();
 });
 
-await test("pr10-5", "Default lock time stays 5:20 PM Pacific / 8:20 PM Eastern across the November DST change", async () => {
+await test("pr10-5", "Default lock time stays 4:20 PM Pacific / 7:20 PM Eastern across the November DST change", async () => {
   const sleeper = require("../functions/lib/sleeper.js");
   const fmt = (ms, tz) => new Date(ms).toLocaleString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", weekday: "short" }).replace(",", "");
   for (let w = 1; w <= 18; w++) {
     const ms = sleeper.getDefaultLockTimeMs(w);
-    assert.equal(fmt(ms, "America/Los_Angeles"), "Thu 5:20 PM", "week " + w);
-    assert.equal(fmt(ms, "America/New_York"), "Thu 8:20 PM", "week " + w);
+    assert.equal(fmt(ms, "America/Los_Angeles"), "Thu 4:20 PM", "week " + w);
+    assert.equal(fmt(ms, "America/New_York"), "Thu 7:20 PM", "week " + w);
   }
-  assert.equal(new Date(sleeper.getDefaultLockTimeMs(17)).toISOString(), "2027-01-01T01:20:00.000Z");
-  assert.equal(new Date(sleeper.getDefaultLockTimeMs(1)).toISOString(), "2026-09-11T00:20:00.000Z");
+  assert.equal(new Date(sleeper.getDefaultLockTimeMs(17)).toISOString(), "2027-01-01T00:20:00.000Z");
+  assert.equal(new Date(sleeper.getDefaultLockTimeMs(8)).toISOString(), "2026-10-29T23:20:00.000Z");
+  assert.equal(new Date(sleeper.getDefaultLockTimeMs(9)).toISOString(), "2026-11-06T00:20:00.000Z");
+  assert.equal(new Date(sleeper.getDefaultLockTimeMs(1)).toISOString(), "2026-09-10T23:20:00.000Z");
+  // Before the Week 17 kickoff at 5:15 PM PT (01:15 UTC).
+  assert.ok(sleeper.getDefaultLockTimeMs(17) < Date.parse("2027-01-01T01:15:00.000Z"));
+  assert.equal(sleeper.getDefaultLockTimeMs(17),  Date.parse("2026-09-11T00:20:00.000Z") + 16 * 7 * 86400000);
+
+  // Server mode on the site shows the same time.
+  const vm = require("node:vm");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const start = html.indexOf("const NFL_SEASON_2026_WEEK1_THU = ");
+  const a = html.indexOf("function getWeekLockTime(week){");
+  const b = html.indexOf("function isWeekLocked(week){");
+  assert.ok(start >= 0 && a >= 0 && b > a);
+  const ctx = { window: { SPORTSBOOK_SERVER_MODE: true }, Date, Intl };
+  vm.createContext(ctx);
+  vm.runInContext(html.slice(start, html.indexOf("\n", start)) + "\n" + html.slice(a, b) + "\nthis.get = getWeekLockTime;", ctx);
+  for (let w = 1; w <= 18; w++) assert.equal(ctx.get(w).getTime(), sleeper.getDefaultLockTimeMs(w), "client week " + w);
 });
 
 await test("pr10-5", "Cached sportsbook_lines pick up a new faab_line_overrides doc without refreshLines", async () => {

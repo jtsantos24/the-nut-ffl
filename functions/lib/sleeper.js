@@ -136,12 +136,12 @@ function computeSpreadLow(week, pair, teamsByRosterId, lineOverrides, powerScore
   return { key, spreadLow: -margin, isOverride: false };
 }
 
-// Default lock = Thursday-night kickoff, 8:20 PM America/New_York = 5:20 PM America/Los_Angeles,
-// for every week. Computed on the Pacific calendar so the November DST change does not shift
-// the lock an hour early (fixed 7-day UTC steps did: Week 17 came out 4:20 PM PST).
+// Default lock = Thursday 4:20 PM America/Los_Angeles for every week, matching the live site's
+// conservative lock. This is before the Thursday kickoff (for example 5:15 PM PT in Week 17).
+// Computed on the Pacific calendar so the November DST change does not shift it.
 const LOCK_TIME_ZONE = "America/Los_Angeles";
 const WEEK1_THU_2026 = { year: 2026, month: 9, day: 10 };
-const LOCK_LOCAL_HOUR = 17;
+const LOCK_LOCAL_HOUR = 16;
 const LOCK_LOCAL_MINUTE = 20;
 
 function zonedParts(ms, timeZone) {

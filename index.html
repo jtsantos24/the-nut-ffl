@@ -7927,8 +7927,43 @@ function faabHashPasscode(raw){
   });
 }
 
+// Server mode never persists passcode hashes in browser storage.
+function faabServerModeNoStorage(){
+  if(window.SPORTSBOOK_SERVER_MODE === true) return true;
+  try{
+    const p = new URLSearchParams(window.location.search);
+    if(p.get("sbserver") === "1" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)){
+      return !!(window.__FAAB_USING_EMULATOR || (p.get("sbtest") === "1" && (p.get("emu") === "1" || p.has("emuHost"))));
+    }
+  }catch(e){}
+  return false;
+}
+function faabClearPersistentPasscodeHashes(){
+  try{
+    [window.localStorage, window.sessionStorage].forEach(function(store){
+      try{
+        const keys = [];
+        for(let i = 0; i < store.length; i++){
+          const k = store.key(i);
+          if(k && k.indexOf(FAAB_PASSCODE_CACHE_PREFIX) === 0) keys.push(k);
+        }
+        keys.forEach(function(k){ store.removeItem(k); });
+      }catch(e){}
+    });
+  }catch(e){}
+}
+function faabForgetAllPasscodeHashes(){
+  Object.keys(FAAB_UNLOCKED_HASH_CACHE).forEach(function(k){ delete FAAB_UNLOCKED_HASH_CACHE[k]; });
+  faabClearPersistentPasscodeHashes();
+}
+if(faabServerModeNoStorage()) faabClearPersistentPasscodeHashes();
+
 function faabCachedPasscodeHash(ownerId){
   if(FAAB_UNLOCKED_HASH_CACHE[ownerId]) return FAAB_UNLOCKED_HASH_CACHE[ownerId];
+  if(faabServerModeNoStorage()){
+    faabClearPersistentPasscodeHashes();
+    return null;
+  }
   try{
     const h = localStorage.getItem(FAAB_PASSCODE_CACHE_PREFIX + ownerId);
     if(h) FAAB_UNLOCKED_HASH_CACHE[ownerId] = h;
@@ -7937,6 +7972,11 @@ function faabCachedPasscodeHash(ownerId){
 }
 function faabRememberPasscodeHash(ownerId, hash){
   FAAB_UNLOCKED_HASH_CACHE[ownerId] = hash;
+  if(faabServerModeNoStorage()){
+    // Chat and proposals may reuse it in memory until the page closes; never persist it.
+    faabClearPersistentPasscodeHashes();
+    return;
+  }
   try{ localStorage.setItem(FAAB_PASSCODE_CACHE_PREFIX + ownerId, hash); }catch(e){ /* still works for the rest of this session */ }
 }
 function faabForgetPasscodeHash(ownerId){
@@ -8064,12 +8104,12 @@ function spreadForSide(week, pair, rosterId){
 }
 
 function getWeekLockTime(week){
-  // Server mode: lock at Thursday 5:20 PM Pacific (8:20 PM Eastern) every week, computed on the
-  // Pacific calendar so the November DST change doesn't move it an hour early. Matches the
+  // Server mode: lock at Thursday 4:20 PM Pacific every week (before Thursday kickoff), computed on the
+  // Pacific calendar so the November DST change doesn't shift it. Matches the
   // Cloud Functions default lock (functions/lib/sleeper.js getDefaultLockTimeMs).
   if(window.SPORTSBOOK_SERVER_MODE === true){
     const d = new Date(Date.UTC(2026, 8, 10) + (week - 1) * 7 * 24 * 60 * 60 * 1000);
-    return new Date(pacificWallTimeToUtcMs(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 17, 20));
+    return new Date(pacificWallTimeToUtcMs(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 16, 20));
   }
   return new Date(NFL_SEASON_2026_WEEK1_THU.getTime() + (week - 1) * 7 * 24 * 60 * 60 * 1000);
 }

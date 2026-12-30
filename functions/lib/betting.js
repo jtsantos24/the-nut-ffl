@@ -296,7 +296,7 @@ async function handlePlaceBets(db, payload, opts) {
   if (!timingSafeHexEqual(candidateHash, storedHash)) {
     await rejectPasscode();
   }
-  await rateLimit.clearOwnerFailures(db, ownerId);
+  await rateLimit.clearOwnerFailures(db, ownerId, clientIp);
 
   const leagueId = String((opts && opts.leagueId) || sleeper.DEFAULT_LEAGUE_ID);
   const lines = await getOrCreateWeekLines(db, { season, week, leagueId });
@@ -311,16 +311,22 @@ async function handlePlaceBets(db, payload, opts) {
 
   const txResult = await db.runTransaction(async (tx) => {
     const acctRef = db.collection("faab_accounts").doc(ownerId);
-    const reqRef = requestId ? db.collection("sportsbook_requests").doc(requestId) : null;
+    // Request ids are unique per team: another team using the same id is a different request.
+    const reqKey = "v2_" + crypto.createHash("sha256").update(JSON.stringify([ownerId, requestId]), "utf8").digest("hex");
+    const reqRef = db.collection("sportsbook_requests").doc(reqKey);
+    // Requests recorded before this change used the bare requestId as the key.
+    const legacyOk = requestId !== "." && requestId !== ".." && !/^__.*__$/.test(requestId) && !requestId.startsWith("v2_");
+    const legacyRef = legacyOk ? db.collection("sportsbook_requests").doc(requestId) : null;
 
-    const reads = [tx.get(acctRef)];
-    if (reqRef) reads.push(tx.get(reqRef));
+    const reads = [tx.get(acctRef), tx.get(reqRef)];
+    if (legacyRef) reads.push(tx.get(legacyRef));
     const snaps = await Promise.all(reads);
 
     const acctSnap = snaps[0];
-    const reqSnap = reqRef ? snaps[1] : null;
+    const reqSnap = snaps[1];
+    const legacySnap = legacyRef ? snaps[2] : null;
 
-    if (reqSnap && reqSnap.exists) {
+    if ((reqSnap && reqSnap.exists) || (legacySnap && legacySnap.exists && (legacySnap.data() || {}).ownerId === ownerId)) {
       throw makeError(409, "already-exists", "Duplicate requestId / proof replay rejected.");
     }
     if (!acctSnap.exists) {
@@ -341,7 +347,7 @@ async function handlePlaceBets(db, payload, opts) {
     const nextOpenStake = Number(acct.openStake || 0) + totalStake;
 
     if (reqRef) {
-      tx.set(reqRef, { ownerId, createdAt: nowIso, totalStake, count: priced.length });
+      tx.set(reqRef, { ownerId, requestId, createdAt: nowIso, totalStake, count: priced.length });
     }
 
     tx.update(acctRef, {

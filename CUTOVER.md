@@ -77,7 +77,8 @@ Lockout counters add about 2 reads per bet attempt and up to 2 writes per wrong 
 3. Run the local emulator test suite one final time:
    ```bash
    node scripts/test-sportsbook-engine.mjs
-   node scripts/run-emulator-tests.mjs
+   node scripts/test-lines-parity.mjs
+   node scripts/run-emulator-tests.mjs --e2e
    ```
 4. **Rotate all 12 team passcodes before cutover (needs Josef's OK).** `placeBets` now accepts only the plaintext passcode, but older passcode hashes may have been visible in public Firestore docs or browser storage before the earlier lockdown, and the old client-write path (`faab_write_proofs`) still accepts a hash as proof. Until the passcodes are rotated, a leaked hash could still be used on the legacy path during the Step A window. Give each team a new passcode through the commissioner, update `faab_member_secrets/{ownerId}.passcodeHash`, and confirm each team can sign in with the new code. Do not rotate without Josef's explicit OK.
 5. **Confirm the emulator hook is localhost-only.** The site on `main` (PR #9, `0df3856`) only honors `?sbtest=1&emuHost=...` when the page is served from localhost/127.0.0.1, and this branch applies the same localhost gate to `?sbserver=1` and to `getFunctionsBaseUrl()` in `sportsbook.js`. Check the deployed `index.html` contains the `sbLocalPage` guard before cutover.
@@ -172,7 +173,8 @@ The cutover is intentionally split into **Step A** and **Step B** so the existin
 
 ---
 
-6. **Passcode checks:** a `placeBets` call that sends only a `passcodeHash` returns 403. `requestId` is required (400 if missing). Five wrong passcodes for one team within 15 minutes locks that team for 15 minutes (HTTP 429); 30 wrong passcodes from one IP within 15 minutes locks that IP for 15 minutes.
+6. **Passcode checks:** a `placeBets` call that sends only a `passcodeHash` returns 403. `requestId` is required (400 if missing). Five wrong passcodes for one team within 15 minutes locks that team for 15 minutes (HTTP 429). An IP becomes suspicious after 40 wrong passcodes within 15 minutes across 3 or more different teams; for the next 15 minutes that IP blocks only teams that had 2 or more wrong passcodes from it. Other teams on the same shared network (for example family Wi-Fi), including a team with a single typo, can still bet. `requestId` is unique per team, so two different teams can use the same `requestId`. In server mode the site clears saved passcode hashes from browser storage and does not save new ones.
+
 7. **Stat corrections:** if Sleeper corrects scores after settlement, re-run settlement with `force: true`. It re-evaluates already settled wagers, applies only the balance difference, and changes nothing when run again with the same scores:
    ```bash
    curl -s -X POST "https://us-west1-nut-league-faab.cloudfunctions.net/settleWeek" \
@@ -180,6 +182,7 @@ The cutover is intentionally split into **Step A** and **Step B** so the existin
      -H "Authorization: Bearer $ADMIN_SECRET" \
      -d '{"season":"2026","week":16,"force":true}'
    ```
+8. **Lock time:** betting closes every Thursday at **4:20 PM America/Los_Angeles** (before Thursday kickoff, for example 5:15 PM PT in Week 17), both before and after the November DST change. Confirm the site shows 4:20 PM PT. If any lines were published earlier, the server re-reads the current lock time on every bet.
 
 ---
 
