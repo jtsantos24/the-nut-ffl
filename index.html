@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Inter:wght@400;500;600&family=Cinzel:wght@600;700;800&family=Luckiest+Guy&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="redesign.css">
+<link rel="stylesheet" href="power.css">
 <style>
 
   :root{
@@ -2087,7 +2088,7 @@
   </figure>
   <div class="ds-me" id="dsSideMe">
     <div class="ds-me-avatar" id="dsMeAvatar">NF</div>
-    <div><b id="dsMeName">Loading team…</b><small id="dsMeMgr">My Franchise</small></div>
+    <div><small class="ds-identity-status" id="dsMeStatus"></small><b id="dsMeName">Loading team…</b><small id="dsMeMgr">My Franchise</small></div>
   </div>
 </aside>
 
@@ -2153,7 +2154,7 @@
       <div class="ds-topbar-right">
         <button type="button" class="ds-chip gold" onclick="dsNavigate('nutcast','nutcast-chat')">💬 Chat</button>
         <button type="button" class="ds-chip" onclick="dsNavigate('nutcast','nutcast-proposals')">🗳️ Proposals</button>
-        <button type="button" class="ds-chip emerald" id="dsTopIdentity" onclick="dsNavigate('franchise')">My Franchise</button>
+        <button type="button" class="ds-identity-avatar" id="dsTopIdentity" onclick="dsNavigate('franchise')" aria-label="Open My Franchise" title="Open My Franchise">NF</button>
       </div>
     </div>
 
@@ -2290,6 +2291,7 @@
           <div class="ds-eyebrow">Franchise Headquarters</div>
           <h2>My Franchise</h2>
           <p>Signed-in team trophy case, league-calculated Manager Rating, all-time H2H rivals &amp; nemeses, and all 12 franchise profiles.</p>
+          <div class="ds-franchise-identity" id="dsFranchiseIdentity"></div>
         </div>
       </div>
       <div class="ds-subtabs">
@@ -2514,21 +2516,14 @@
 
   <div class="section" id="section-power">
     <div class="panel plchart-panel">
-      <div class="plchart-header">
-        <h2 class="plchart-title">
-          <span class="plchart-title-power">POWER RANKING</span> <span class="plchart-title-lines">LINES</span>
-          <svg class="plchart-squiggle" viewBox="0 0 140 28" preserveAspectRatio="none" aria-hidden="true">
-            <circle cx="6" cy="14" r="4" fill="var(--red)"></circle>
-            <path d="M14 14 Q 26 14 32 4 T 50 14 T 68 24 T 86 4 T 104 14 T 122 24 T 136 14" />
-          </svg>
-        </h2>
-        <div class="plchart-tagline">The rise &amp; fall, week to week</div>
-      </div>
       <p class="panel-sub" id="powerStatus">Crunching production, roster strength, dynasty value, draft capital, recent form, and record&hellip;</p>
       <div id="powerGrid"></div>
-      <p class="const-note" id="powerMethodNote" style="margin-top:12px; display:none;">
-        PRE is a preseason estimate from roster strength, dynasty value, and draft capital. Every week after that is real cumulative standings position (record, then points as tiebreaker) &mdash; exactly how playoff seeding works. Hover a name below for that team's current Power Score breakdown; click a name to trace just their line. Roster Strength and Dynasty Value are estimated from Sleeper's player database (search rank and age); Draft Capital reflects owned future 1st/2nd-round rookie picks. Trend blends recent scoring momentum, roster youth, and draft capital into Rising/Steady/Falling. These are heuristics, not an official Sleeper metric.
-      </p>
+      <details class="power-method" id="powerMethod" style="display:none;">
+        <summary>How these league-calculated rankings work</summary>
+        <p class="const-note" id="powerMethodNote" style="margin-top:12px; display:none;">
+          Power Score is a league-calculated metric from live Sleeper data, weighted as Production 30%, Roster Strength 25%, Dynasty Value 20%, Draft Capital 10%, Recent Form 10%, and Record 5%. PRE is a preseason estimate from roster strength, dynasty value, and draft capital. Every week after that is cumulative standings position (record, then points as tiebreaker), including postseason games. Select a team to see its Power Score breakdown and highlight its line. Roster Strength and Dynasty Value are estimated from Sleeper's player database (search rank and age); Draft Capital reflects owned future rookie picks. Trend blends recent scoring momentum, roster youth, and draft capital into Rising/Steady/Falling. These are heuristics, not an official Sleeper metric.
+        </p>
+      </details>
     </div>
   </div>
 
@@ -6967,7 +6962,9 @@ window.addEventListener("popstate", function(e){
   if(state.team) showTeamDetail(state.team);
 });
 
-safeHistoryReplace({section: "home"}, "#home");
+if(!["#power", "#power/lines", "#power-rankings"].includes(window.location.hash)){
+  safeHistoryReplace({section: "home"}, "#home");
+}
 
 document.getElementById("teamDetailBack").addEventListener("click", function(){
   if(HISTORY_ENABLED){
@@ -7559,265 +7556,21 @@ function plColorForRoster(rosterId, allRosterIds){
 
 let PL_STATE = null;
 
-function plTooltipEl(){
-  let el = document.getElementById("plTooltip");
-  if(!el){
-    el = document.createElement("div");
-    el.className = "pl-tooltip";
-    el.id = "plTooltip";
-    document.body.appendChild(el);
-  }
-  return el;
-}
-
-function plTooltipHtml(f, rank){
-  const t = f.team;
-  const trendLabel = {up:"Rising", flat:"Steady", down:"Falling"}[f.trend];
-  const trendClass = f.trend;
-  const trendArrow = f.trend === "up" ? "↑" : (f.trend === "down" ? "↓" : "→");
-  const rec = t.wins + "-" + t.losses + (t.ties ? ("-" + t.ties) : "");
-  const catLabels = {
-    production:["Production","30%"], roster:["Roster Strength","25%"], dynasty:["Dynasty Value","20%"],
-    draft:["Draft Capital","10%"], recent:["Recent Form","10%"], record:["Record","5%"]
-  };
-  const catsHtml = Object.keys(catLabels).map(function(key){
-    const val = f.cats[key];
-    return '<div class="power-cat-row"><div class="power-cat-label">' + catLabels[key][0] + '</div>' +
-      '<div class="power-cat-bar-wrap"><div class="power-cat-bar" style="width:' + Math.max(0,Math.min(100,val)).toFixed(0) + '%"></div></div>' +
-      '<div class="power-cat-val">' + val.toFixed(0) + '</div></div>';
-  }).join("");
-  return '<div class="pl-tt-head"><img src="' + (t.avatar||'') + '" alt="" onerror="this.style.visibility=\'hidden\'"/>' +
-    '<div><div class="pl-tt-name">' + t.team + '</div><div class="pl-tt-meta">' + rec + ' &middot; Power Rank #' + rank + '</div></div></div>' +
-    '<div class="pl-tt-stats"><div class="pl-tt-stat"><div class="num">' + f.score.toFixed(1) + '</div><div class="lbl">Power Score</div></div></div>' +
-    '<div class="pl-tt-trend ' + trendClass + '">' + trendArrow + ' ' + trendLabel + ' &mdash; ' +
-      (f.trend === "up" ? "climbing on hot scoring, a young core, and stocked picks." : (f.trend === "down" ? "cooling off on recent form, age, or thin draft capital." : "holding steady, no major swings.")) +
-    '</div>' +
-    '<div class="pl-tt-cats">' + catsHtml + '</div>';
-}
-
-function plShowTooltip(rosterId, anchorRect){
-  if(!PL_STATE) return;
-  const f = PL_STATE.scoreByRoster[rosterId];
-  if(!f) return;
-  const rank = PL_STATE.finalScores.indexOf(f) + 1;
-  const el = plTooltipEl();
-  el.innerHTML = plTooltipHtml(f, rank);
-  el.classList.add("pl-show");
-
-  const vw = window.innerWidth, vh = window.innerHeight;
-  const ttW = el.offsetWidth || 250, ttH = el.offsetHeight || 260;
-  let left = anchorRect.left + anchorRect.width/2 - ttW/2;
-  let top = anchorRect.top - ttH - 12;
-  if(top < 8) top = anchorRect.bottom + 12;
-  if(left < 8) left = 8;
-  if(left + ttW > vw - 8) left = vw - 8 - ttW;
-  if(top + ttH > vh - 8) top = Math.max(8, vh - 8 - ttH);
-  el.style.left = left + "px";
-  el.style.top = top + "px";
-}
-
-function plHideTooltip(){
-  const el = document.getElementById("plTooltip");
-  if(el) el.classList.remove("pl-show");
-}
-
-function plSetTraced(rosterId){
-  if(!PL_STATE) return;
-  const grid = document.getElementById("powerGrid");
-  PL_STATE.traced = (PL_STATE.traced === rosterId) ? null : rosterId;
-  const traced = PL_STATE.traced;
-  grid.querySelectorAll("[data-roster]").forEach(function(el){
-    const rid = el.getAttribute("data-roster");
-    const isMatch = String(rid) === String(traced);
-    el.classList.toggle("pl-traced", !!traced && isMatch);
-    el.classList.toggle("pl-dimmed", !!traced && !isMatch);
-  });
-}
-
-function plUpdateScrubVisual(idx, numCols, colW, padX, nodeR){
-  const grid = document.getElementById("powerGrid");
-  const handle = grid.querySelector(".plchart-scrub-handle");
-  const label = grid.querySelector(".plchart-scrub-label");
-  const input = grid.querySelector(".plchart-scrub");
-  const rect = grid.querySelector("#plRevealRect");
-  const pct = numCols > 1 ? (idx / (numCols - 1)) * 100 : 0;
-  if(handle) handle.style.left = pct + "%";
-  if(label) label.textContent = idx === 0 ? "PRESEASON" : PL_STATE.linesData.weekLabels[idx];
-  if(input) input.value = idx;
-  if(rect){
-    const revealX = padX + idx*colW + nodeR + 4;
-    rect.setAttribute("width", Math.max(0, revealX));
-  }
-  grid.querySelectorAll(".plchart-week-label").forEach(function(lbl, i){
-    lbl.classList.toggle("pl-scrub-active", i === idx);
-  });
-}
-
 function renderPowerLines(finalScores, linesData){
-  const grid = document.getElementById("powerGrid");
-  document.getElementById("powerMethodNote").style.display = "block";
-
   const teamsByRoster = {};
   TEAMS.forEach(function(t){ teamsByRoster[t.rosterId] = t; });
   const scoreByRoster = {};
   finalScores.forEach(function(f){ scoreByRoster[f.team.rosterId] = f; });
-  const allRosterIds = finalScores.map(function(f){ return f.team.rosterId; });
-
-  const numTeams = TEAMS.length;
-  const weekLabels = linesData.weekLabels;
-  const numCols = weekLabels.length;
-  const rowH = 44, headH = 30, colW = 60, padX = 24, nodeR = 11;
-  const svgW = colW * (numCols - 1) + padX*2;
-  const svgH = rowH * numTeams;
-  const playoffCutoff = Math.min(6, numTeams);
-
-  function xForCol(i){ return padX + i*colW; }
-  function yForRank(r){ return (r - 0.5) * rowH; }
-
-  let ranksHtml = "";
-  for(let r=1; r<=numTeams; r++){
-    ranksHtml += '<div class="plchart-rank-num' + (r === playoffCutoff+1 ? ' pl-playoff-mark' : '') + '" style="height:' + rowH + 'px;">' + r + '</div>';
-  }
-
-  let weekHtml = "";
-  weekLabels.forEach(function(label, i){
-    const cls = i === numCols-1 ? ' pl-current' : (i === 0 ? ' pl-pre' : '');
-    weekHtml += '<div class="plchart-week-label' + cls + '" style="position:absolute; left:' + xForCol(i) + 'px; top:0; transform:translateX(-50%); width:52px;">' + label + '</div>';
-  });
-
-  let gridlinesHtml = "";
-  for(let i=0; i<numCols; i++){
-    gridlinesHtml += '<line class="pl-gridline" x1="' + xForCol(i) + '" y1="0" x2="' + xForCol(i) + '" y2="' + svgH + '"></line>';
-  }
-  const playoffY = playoffCutoff * rowH;
-  gridlinesHtml += '<line class="pl-playoff-line" x1="0" y1="' + playoffY + '" x2="' + svgW + '" y2="' + playoffY + '"></line>';
-
-  let linesHtml = "";
-  let nodesHtml = "";
-  allRosterIds.forEach(function(rosterId){
-    const t = teamsByRoster[rosterId];
-    if(!t) return;
-    const series = linesData.series[rosterId] || [];
-    const color = plColorForRoster(rosterId, allRosterIds);
-    const clipId = "plclip-" + rosterId;
-
-    const points = [];
-    series.forEach(function(rank, i){
-      if(rank === null || rank === undefined) return;
-      points.push({x: xForCol(i), y: yForRank(rank), i: i});
-    });
-
-    const segments = [];
-    let cur = [];
-    let lastI = null;
-    points.forEach(function(p){
-      if(lastI !== null && p.i !== lastI + 1){ segments.push(cur); cur = []; }
-      cur.push(p);
-      lastI = p.i;
-    });
-    if(cur.length) segments.push(cur);
-
-    let pathD = "";
-    segments.forEach(function(seg){
-      if(seg.length === 0) return;
-      pathD += "M" + seg[0].x + " " + seg[0].y;
-      for(let k=0; k<seg.length-1; k++){
-        const p0 = seg[k], p1 = seg[k+1];
-        const midX = (p0.x + p1.x)/2;
-        pathD += " C " + midX + " " + p0.y + " " + midX + " " + p1.y + " " + p1.x + " " + p1.y;
-      }
-    });
-
-    linesHtml += '<path class="pl-line" data-roster="' + rosterId + '" d="' + pathD + '" style="stroke:' + color + '; color:' + color + ';"></path>';
-
-    nodesHtml += '<clipPath id="' + clipId + '"><circle cx="0" cy="0" r="' + (nodeR-2) + '"></circle></clipPath>';
-    points.forEach(function(p){
-      const isLast = p.i === points[points.length-1].i;
-      nodesHtml += '<g class="pl-node-group" data-roster="' + rosterId + '" transform="translate(' + p.x + ',' + p.y + ')" style="color:' + color + ';">' +
-        '<title>' + t.team + ' — #' + series[p.i] + '</title>' +
-        '<circle class="pl-node-ring" r="' + nodeR + '" style="stroke:' + color + ';"></circle>' +
-        '<image href="' + (t.avatar||'') + '" x="' + (-(nodeR-2)) + '" y="' + (-(nodeR-2)) + '" width="' + (nodeR-2)*2 + '" height="' + (nodeR-2)*2 + '" clip-path="url(#' + clipId + ')" preserveAspectRatio="xMidYMid slice"></image>' +
-        (isLast ? '<circle r="3" fill="' + color + '" cx="' + (nodeR-2) + '" cy="' + (-(nodeR-2)) + '"></circle>' : '') +
-      '</g>';
-    });
-  });
-
-  const legendHtml = allRosterIds.map(function(rosterId){
-    const t = teamsByRoster[rosterId];
-    if(!t) return "";
-    const color = plColorForRoster(rosterId, allRosterIds);
-    return '<div class="plchart-pill" data-roster="' + rosterId + '" style="border-color:' + color + '66;">' +
-      '<img src="' + (t.avatar||'') + '" alt="" onerror="this.style.visibility=\'hidden\'"/>' +
-      '<span>' + t.team + '</span></div>';
-  }).join("");
-
-  grid.innerHTML =
-    '<div class="plchart-body">' +
-      '<div class="plchart-wrap">' +
-        '<div class="plchart-ranks" style="padding-top:' + headH + 'px;">' + ranksHtml + '</div>' +
-        '<div class="plchart-scroll"><div class="plchart-inner" style="width:' + svgW + 'px;">' +
-          '<div class="plchart-weekrow" style="position:relative; height:' + headH + 'px;">' + weekHtml + '</div>' +
-          '<svg class="plchart-svg" width="' + svgW + '" height="' + svgH + '" viewBox="0 0 ' + svgW + ' ' + svgH + '">' +
-            '<defs><clipPath id="plRevealClip"><rect id="plRevealRect" x="0" y="-30" width="' + svgW + '" height="' + (svgH+60) + '"></rect></clipPath></defs>' +
-            gridlinesHtml +
-            '<g clip-path="url(#plRevealClip)">' + linesHtml + nodesHtml + '</g>' +
-          '</svg>' +
-        '</div></div>' +
-      '</div>' +
-      '<div class="plchart-controls">' +
-        '<button class="plchart-play" id="plPlayBtn" aria-label="Play trajectory" type="button">&#9654;</button>' +
-        '<div class="plchart-scrubwrap">' +
-          '<input type="range" class="plchart-scrub" id="plScrub" aria-label="Power chart week" min="0" max="' + (numCols-1) + '" value="' + (numCols-1) + '" step="1">' +
-          '<span class="plchart-scrub-handle">\u{1F3C8}</span>' +
-        '</div>' +
-        '<span class="plchart-scrub-label"></span>' +
-      '</div>' +
-      '<div class="plchart-legend">' + legendHtml + '</div>' +
-      '<p class="plchart-hint">Drag the football to rewind the chart week by week, or click a team name to trace just their line. Hover any name or dot for their full Power Score breakdown.</p>' +
-    '</div>';
-
   PL_STATE = {finalScores: finalScores, scoreByRoster: scoreByRoster, linesData: linesData, traced: null, playing: false, playTimer: null};
-
-  grid.querySelectorAll(".pl-node-group, .plchart-pill").forEach(function(el){
-    el.addEventListener("mouseenter", function(){
-      plShowTooltip(el.getAttribute("data-roster"), el.getBoundingClientRect());
-    });
-    el.addEventListener("mouseleave", plHideTooltip);
-    el.addEventListener("click", function(){
-      plSetTraced(el.getAttribute("data-roster"));
-    });
-  });
-
-  const scrubInput = grid.querySelector("#plScrub");
-  const playBtn = grid.querySelector("#plPlayBtn");
-
-  function stopPlaying(){
-    if(PL_STATE.playTimer){ clearInterval(PL_STATE.playTimer); PL_STATE.playTimer = null; }
-    PL_STATE.playing = false;
-    if(playBtn) playBtn.innerHTML = "&#9654;";
+  document.getElementById("powerMethodNote").style.display = "block";
+  document.getElementById("powerMethod").style.display = "block";
+  if(window.NutPower){
+    window.NutPower.render(finalScores, linesData);
+  }else{
+    window.addEventListener("DOMContentLoaded", function(){
+      if(window.NutPower) window.NutPower.render(PL_STATE.finalScores, PL_STATE.linesData);
+    }, {once:true});
   }
-
-  scrubInput.addEventListener("input", function(){
-    stopPlaying();
-    plUpdateScrubVisual(parseInt(scrubInput.value, 10), numCols, colW, padX, nodeR);
-  });
-
-  playBtn.addEventListener("click", function(){
-    if(PL_STATE.playing){ stopPlaying(); return; }
-    PL_STATE.playing = true;
-    playBtn.innerHTML = "&#10074;&#10074;";
-    let idx = parseInt(scrubInput.value, 10);
-    if(idx >= numCols-1) idx = 0;
-    plUpdateScrubVisual(idx, numCols, colW, padX, nodeR);
-    PL_STATE.playTimer = setInterval(function(){
-      idx++;
-      if(idx > numCols-1){ stopPlaying(); return; }
-      plUpdateScrubVisual(idx, numCols, colW, padX, nodeR);
-      if(idx === numCols-1) stopPlaying();
-    }, 850);
-  });
-
-  plUpdateScrubVisual(numCols-1, numCols, colW, padX, nodeR);
 }
 
 const POWER_WEIGHTS = {production:0.30, roster:0.25, dynasty:0.20, draft:0.10, recent:0.10, record:0.05};
@@ -10736,6 +10489,7 @@ startKeyDateCountdowns();
 
 <script src="records-engine.js"></script>
 <script src="fh-pages.js"></script>
+<script src="power.js"></script>
 <script src="redesign.js"></script>
 </body>
 </html>
