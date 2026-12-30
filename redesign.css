@@ -1367,6 +1367,7 @@ body > .hero {
   padding: 16px !important;
 }
 #slot-timeline-keydates .keydates-media {
+  background: transparent !important;
   position: static !important;
   aspect-ratio: auto !important;
   height: auto !important;
@@ -1407,6 +1408,7 @@ body > .hero {
 #slot-timeline-keydates .keydates-col-rivalry::before { content: "Rivalry Week · Weeks 5 & 10"; }
 #slot-timeline-keydates .keydates-col-playoffs::before { content: "Playoffs Begin · Week 15"; }
 #slot-timeline-keydates .keydates-overlay .cd-draft-tbd {
+  justify-self: start;
   padding: 0;
   background: none;
   color: var(--chalk);
