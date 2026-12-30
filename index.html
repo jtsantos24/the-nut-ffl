@@ -3022,10 +3022,10 @@
         <tbody id="ledgerBody"></tbody>
       </table></div>
       <p class="const-note" style="margin-top:10px;">
-        League Dues shows the standard $130 entry fee for every team, not individual payment status &mdash; this site has no payment system, so it can't confirm who has actually paid. Across all 12 teams, the league collects $1,560: $1,210 toward end-of-year payouts and $350 toward weekly bonus games ($25 for each of the 14 regular-season weeks). No portion of the entry fee is set aside for the championship trophy. Transaction Tax ($1 per team per trade, $2 total; $1/waiver move) goes to the League Bank shown above, and Weekly Bonus Total ($25 per bonus game won) &mdash; both live from this season's real Sleeper data. Betting Ledger is each team's net FAAB from the FAAB Betting Lines game &mdash; play money, not real dollars. Projected Payout estimates the Championship-bracket prize (1st $780 &middot; 2nd $300 &middot; 3rd $130) from today's regular-season standing; it's a snapshot, not a playoff prediction, since the actual champion is decided by the bracket, not regular-season record.
+        League Dues shows the standard $130 entry fee for every team, not individual payment status &mdash; this site has no payment system, so it can't confirm who has actually paid. Across all 12 teams, the league collects $1,560: $1,210 toward end-of-year payouts and $350 toward weekly bonus games ($25 for each of the 14 regular-season weeks). No portion of the entry fee is set aside for the championship trophy. Transaction Tax ($1 per team ($2 total) per trade; $1/waiver move) goes to the League Bank shown above, and Weekly Bonus Total ($25 per bonus game won) &mdash; both live from this season's real Sleeper data. Betting Ledger is each team's net FAAB from the FAAB Betting Lines game &mdash; play money, not real dollars. Projected Payout estimates the Championship-bracket prize (1st $780 &middot; 2nd $300 &middot; 3rd $130) from today's regular-season standing; it's a snapshot, not a playoff prediction, since the actual champion is decided by the bracket, not regular-season record.
       </p>
       <p class="const-note" id="ledgerTradeFeeNote" style="margin-top:10px;">
-        Trade fee: $1 per team, $2 total per trade, applied to every completed trade in the 2026 season.
+        Trade fee: $1 per team ($2 total) per trade, applied to every completed trade in the 2026 season.
       </p>
     </div>
   </div>
@@ -5092,8 +5092,8 @@ function renderHeadToHead(ownerId){
 }
 
 // ---------- SEASON TRANSACTIONS (trades + waiver/FA moves) ----------
-// Rates match Constitution Article VII: $1 per team, $2 total per trade, $1 per waiver/free-agent move.
-// The split has not been decided; by default each of the two teams pays $1.
+// Rates match Constitution Article VII: $1 per team ($2 total) per trade, $1 per waiver/free-agent move.
+// Trade fee: $1 per team ($2 total) per trade.
 const TRANSACTION_FEE_TRADE = 1;
 const TRANSACTION_FEE_WAIVER = 1;
 let TRANSACTION_STATS = null;
@@ -5179,7 +5179,7 @@ function renderTransactions(rosterId){
 
   el.innerHTML =
     '<div class="alltime-title">2026 transaction tax</div>' +
-    '<p class="panel-sub" style="margin:-4px 0 12px;">$1 per team per trade ($2 total), $1 per waiver/free-agent move &mdash; goes to the League Bank.</p>' +
+    '<p class="panel-sub" style="margin:-4px 0 12px;">$1 per team ($2 total) per trade, $1 per waiver/free-agent move &mdash; goes to the League Bank.</p>' +
     '<div class="alltime-summary">' +
       '<div><div class="num">' + s.trades + '</div><div class="lbl">Trades</div></div>' +
       '<div><div class="num">' + s.waivers + '</div><div class="lbl">Waiver/FA moves</div></div>' +
