@@ -2077,8 +2077,8 @@
       <button type="button" data-page="draft"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Draft</button>
       <button type="button" data-page="players"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Players</button>
     </div>
-    <div class="ds-nav-grp"><span>My Team</span>
-      <button type="button" data-page="franchise"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>My Franchise</button>
+    <div class="ds-nav-grp"><span>Teams</span>
+      <button type="button" data-page="franchise"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>Franchises</button>
       <button type="button" data-page="faab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Sportsbook</button>
       <button type="button" data-page="lineup"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Lineup</button>
       <button type="button" data-page="waivers"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Waivers</button>
@@ -2095,10 +2095,6 @@
     <img src="rivalry-prestige-vs-many-faced.webp" alt="Prestige Worldwide vs The Many-Faced Squad" loading="lazy">
     <figcaption>Rivalry Gallery<br><span>Prestige vs. Many-Faced</span></figcaption>
   </figure>
-  <div class="ds-me" id="dsSideMe">
-    <div class="ds-me-avatar" id="dsMeAvatar">NF</div>
-    <div><small class="ds-identity-status" id="dsMeStatus"></small><b id="dsMeName">Loading team…</b><small id="dsMeMgr">My Franchise</small></div>
-  </div>
 </aside>
 
 <!-- DARK SPORTSBOOK SHELL: MOBILE HEADER -->
@@ -2133,8 +2129,8 @@
       <button type="button" data-page="draft"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Draft</button>
       <button type="button" data-page="players"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Players</button>
     </div>
-    <div class="ds-nav-grp"><span>My Team</span>
-      <button type="button" data-page="franchise"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>My Franchise</button>
+    <div class="ds-nav-grp"><span>Teams</span>
+      <button type="button" data-page="franchise"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>Franchises</button>
       <button type="button" data-page="faab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Sportsbook</button>
       <button type="button" data-page="lineup"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Lineup</button>
       <button type="button" data-page="waivers"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Waivers</button>
@@ -2162,7 +2158,6 @@
       <div class="ds-topbar-right">
         <button type="button" class="ds-chip gold" onclick="dsNavigate('nutcast','nutcast-chat')">💬 Chat</button>
         <button type="button" class="ds-chip" onclick="dsNavigate('nutcast','nutcast-proposals')">🗳️ Proposals</button>
-        <button type="button" class="ds-identity-avatar" id="dsTopIdentity" onclick="dsNavigate('franchise')" aria-label="Open My Franchise" title="Open My Franchise">NF</button>
       </div>
     </div>
 
@@ -2295,13 +2290,12 @@
       <div class="ds-page-head">
         <div>
           <div class="ds-eyebrow">Franchise Headquarters</div>
-          <h2>My Franchise</h2>
-          <p>Signed-in team trophy case, league-calculated Manager Rating, all-time H2H rivals &amp; nemeses, and all 12 franchise profiles.</p>
-          <div class="ds-franchise-identity" id="dsFranchiseIdentity"></div>
+          <h2>Franchises</h2>
+          <p>Browse any franchise's trophy case, league-calculated Manager Rating, and all-time H2H rivals &amp; nemeses.</p>
         </div>
       </div>
       <div class="ds-subtabs">
-        <button type="button" class="ds-subtab active" data-sub="franchise-profile">My Franchise Profile</button>
+        <button type="button" class="ds-subtab active" data-sub="franchise-profile">Franchise Profile</button>
         <button type="button" class="ds-subtab" data-sub="franchise-all">All 12 Franchises</button>
       </div>
       <div class="ds-subpanel" data-sub="franchise-profile" style="display:block"><div id="dsFranchiseMount"></div></div>
@@ -2400,7 +2394,7 @@
     <section class="ds-page" id="ds-page-lineup">
       <div class="ds-page-head">
         <div>
-          <div class="ds-eyebrow">My Team · Optimal Lineup Audit</div>
+          <div class="ds-eyebrow">League · Optimal Lineup Audit</div>
           <h2>Lineup Optimizer</h2>
           <p>Compare any manager's submitted starters against their exact legal optimal lineup for every 2026 week.</p>
         </div>
@@ -2412,7 +2406,7 @@
     <section class="ds-page" id="ds-page-waivers">
       <div class="ds-page-head">
         <div>
-          <div class="ds-eyebrow">My Team · Wire &amp; Budgets</div>
+          <div class="ds-eyebrow">League · Wire &amp; Budgets</div>
           <h2>Waiver Wire &amp; FAAB Remaining</h2>
           <p>2026 positional waiver claims and live Sleeper FAAB budgets across all 12 franchises.</p>
         </div>
@@ -2424,7 +2418,7 @@
     <section class="ds-page" id="ds-page-trades">
       <div class="ds-page-head">
         <div>
-          <div class="ds-eyebrow">My Team · Deal Desk</div>
+          <div class="ds-eyebrow">League · Deal Desk</div>
           <h2>Trade Ideas &amp; Trade Values</h2>
           <p>Build custom trade proposals using live 2026 rosters and inspect the league's most traded players and positional values.</p>
         </div>
@@ -2552,7 +2546,7 @@
       <div class="betting-sync-status" id="proposalsSyncStatus"></div>
       <div class="betting-toolbar">
         <div class="betting-identity">
-          <label for="proposalsIdentitySelect">Posting as</label>
+          <label for="proposalsIdentitySelect">Team for proposals and votes</label>
           <select id="proposalsIdentitySelect"><option value="">Loading teams&hellip;</option></select>
         </div>
       </div>
@@ -2583,7 +2577,7 @@
       <div class="betting-sync-status" id="chatSyncStatus"></div>
       <div class="betting-toolbar">
         <div class="betting-identity">
-          <label for="chatIdentitySelect">Chatting as</label>
+          <label for="chatIdentitySelect">Team for chat messages</label>
           <select id="chatIdentitySelect"><option value="">Loading teams&hellip;</option></select>
         </div>
       </div>
@@ -2608,7 +2602,7 @@
       <div class="betting-sync-status" id="bettingSyncStatus"></div>
       <div class="betting-toolbar">
         <div class="betting-identity">
-          <label for="bettingIdentitySelect">Betting as</label>
+          <label for="bettingIdentitySelect">Team for betting</label>
           <select id="bettingIdentitySelect"><option value="">Loading teams&hellip;</option></select>
         </div>
         <div class="betting-balance" id="bettingBalanceChip" style="display:none;">
@@ -3041,7 +3035,7 @@
   <button type="button" data-tab="home" class="active"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
   <button type="button" data-tab="season"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Season</span></button>
   <button type="button" data-tab="betting"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>Betting</span></button>
-  <button type="button" data-tab="team"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg><span>My Team</span></button>
+  <button type="button" data-tab="team"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg><span>Teams</span></button>
   <button type="button" data-tab="more"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button>
 </nav>
 
@@ -7616,7 +7610,7 @@ function loadDynastyHistory(){
 // into this one, and career betting stats can eventually be rolled up across all of them.
 const FAAB_CURRENT_SEASON = "2026";
 const FAAB_BOOK_KEY = "nutLeagueFaabBook_v1"; // local-mode wagers + line overrides
-const FAAB_IDENTITY_KEY = "nutLeagueFaabIdentity_v1"; // "who am I" -- always local, both modes
+const FAAB_IDENTITY_KEY = "nutLeagueFaabIdentity_v1"; // legacy saved team; no longer used
 const FAAB_PASSCODE_CACHE_PREFIX = "nutLeagueFaabPasscodeHash_v1_"; // per-owner, Firebase mode only
 let FAAB_FIREBASE_ENABLED = null; // null = still deciding, true/false once resolved
 let FAAB_FB = null; // {db, collection, doc, addDoc, setDoc, updateDoc, getDoc, onSnapshot}, Firebase mode only
@@ -8335,7 +8329,6 @@ function renderBettingPanel(){
       idSel.dataset.wired = "1";
       idSel.addEventListener("change", function(){
         FAAB_LOCAL_IDENTITY = idSel.value || null;
-        try{ localStorage.setItem(FAAB_IDENTITY_KEY, FAAB_LOCAL_IDENTITY || ""); }catch(e){}
         renderBettingPanel();
       });
     }
@@ -8714,7 +8707,8 @@ function renderFaabLedgerSection(){
 // local mode on its own after a few seconds if neither outcome ever arrives (offline, ad
 // blocker, etc.), so betting always ends up usable one way or the other.
 function initFaabBettingSystem(){
-  try{ FAAB_LOCAL_IDENTITY = localStorage.getItem(FAAB_IDENTITY_KEY) || null; }catch(e){ FAAB_LOCAL_IDENTITY = null; }
+  // Every visit starts without a team. Team selections last only for this page session.
+  try{ localStorage.removeItem(FAAB_IDENTITY_KEY); }catch(e){}
   faabLoadLocalBook(); // local-mode cache; Firebase mode replaces this the instant its first snapshot arrives
 
   function goLocal(){
@@ -8832,7 +8826,6 @@ function boardIdentityTeam(){
 
 function boardSetIdentity(ownerId){
   FAAB_LOCAL_IDENTITY = ownerId || null;
-  try{ localStorage.setItem(FAAB_IDENTITY_KEY, FAAB_LOCAL_IDENTITY || ""); }catch(e){}
   renderProposalsPanel();
   renderChatPanel();
 }

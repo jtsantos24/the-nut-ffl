@@ -496,3 +496,10 @@ body.nb-locked{overflow:hidden}
 @media(max-width:760px){
  #bonusRoot #nb-season,#bonusRoot #nb-resultsTitle{scroll-margin-top:80px}
 }
+
+#bonusRoot .nb-team-picker{max-width:100%;box-sizing:border-box}
+#bonusRoot .nb-team-picker .grow{flex:1;min-width:0}
+#bonusRoot .nb-team-picker select{color:var(--ink,#fff);background:#131926;border:1px solid #46536a;border-radius:8px;padding:0 8px;min-width:0;max-width:100%}
+@media(max-width:760px){
+ #bonusRoot .nb-team-picker{min-width:0;width:100%;order:3;margin-top:12px}
+}

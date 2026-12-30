@@ -26,17 +26,7 @@
   let ownId = null;
   const MINE = "#67c7ff", FOCUS = "#6ee7a0";
   function findOwnTeam() {
-    let owner = null;
-    try {
-      if (typeof FAAB_LOCAL_IDENTITY !== "undefined" && FAAB_LOCAL_IDENTITY) owner = FAAB_LOCAL_IDENTITY;
-      else owner = localStorage.getItem("nutLeagueFaabIdentity_v1");
-    } catch (_) {}
-    if (owner && typeof TEAMS !== "undefined") {
-      const team = TEAMS.find(t => String(t.ownerId) === String(owner));
-      if (team && byId[team.rosterId]) return team.rosterId;
-    }
-    const fallback = T.find(t => t.name === "Contenders in Theory");
-    return fallback ? fallback.id : (T[0] ? T[0].id : null);
+    return null; // League-wide view; visitors can highlight any team in the chart.
   }
   const teamColor = t => t.id === ownId ? MINE : FOCUS;
   const viewWeek = () => state.rankWeek == null ? N : state.rankWeek;
@@ -138,7 +128,7 @@
       '<div class="segmented" id="npControls"></div></div>' +
       '<div class="mobilechoose" id="npChoose" aria-label="Choose a team to highlight"></div>' +
       '<div class="chartwrap"><div class="chart-inner" id="npChart"></div></div>' +
-      '<div id="npMobileEnd" class="mobile-end-strip"></div><div class="heatmap-note"><span class="legenddot" id="npMineLegend"><i class="mine"></i><span>Your team: ' + esc(byId[ownId] ? byId[ownId].name : "") + '</span></span><span class="legenddot" id="npFocusLegendWrap"><i></i><span id="npFocusLegend">Highlighted team</span></span>' +
+      '<div id="npMobileEnd" class="mobile-end-strip"></div><div class="heatmap-note"><span class="legenddot" id="npMineLegend"><i class="mine"></i><span>Selected team</span></span><span class="legenddot" id="npFocusLegendWrap"><i></i><span id="npFocusLegend">Highlighted team</span></span>' +
       '<span class="legenddot" id="npOtherLegend"><i class="other"></i>Other teams</span><span class="legenddot"><i class="cut"></i>Top 6 cutoff</span>' +
       (post.length ? '<span class="legenddot"><i class="post"></i>' + postLabel + ': postseason</span>' : "") +
       '<span id="npSwipeHint"></span></div>' +
@@ -170,7 +160,7 @@
         (t.id === ownId ? " mine" : "") +
         '" style="--i:' + i + '" data-row="' + t.id + '" data-select="' + t.id + '" aria-pressed="' + (state.selected === t.id) + '">' +
         '<span class="rank' + rankcls + '"><span>' + rank + '</span></span><span class="team">' + av(t, rank === 1 ? "goldring" : "") +
-        '<span class="teamtext"><span class="teamname">' + esc(t.name) + (t.id === ownId ? '<span class="youtag">You</span>' : "") + '</span><span class="teammeta">' + esc(t.manager) + '</span>' +
+        '<span class="teamtext"><span class="teamname">' + esc(t.name) + (t.id === ownId ? '<span class="youtag">Selected</span>' : "") + '</span><span class="teammeta">' + esc(t.manager) + '</span>' +
         '<span class="mobileonly"><span>' + rec(t) + '</span>' + (w >= 1 && (state.rankWeek != null || N >= 2) ? "<span>·</span>" + change(t) + "<span>vs. " + (w === 1 ? "preseason" : "W" + weeks[w - 1]) + "</span>" : "") +
         '</span></span></span><span class="wl desktoponly">' + rec(t) + '</span><span class="desktoponly">' + change(t) + '</span>' +
         '<span class="spark">' + spark(t, i) + '<span class="sparklabel">' + range + '</span></span><span class="outlookcol"><span class="trend ' + t.trend + '">' + trends[t.trend] +
@@ -228,7 +218,7 @@
     }
     const best = Math.min(...t.series.filter(v => v != null));
     $("#npDetail").innerHTML =
-      '<div class="detailtop"><div class="detailheading"><div class="eyebrow">' + (t.id === ownId ? "Selected team · Your team" : "Selected team") + '</div>' +
+      '<div class="detailtop"><div class="detailheading"><div class="eyebrow">' + "Selected team" + '</div>' +
       (t.id !== ownId && byId[ownId] ? '<button type="button" class="backmine" data-select="' + ownId + '">← Back to my team</button>' : "") + '</div><span class="trend ' + t.trend + '">' + trends[t.trend] + '</span></div>' +
       '<div class="detailteam">' + av(t, t.rank === 1 ? "goldring" : "") + '<div><h3>' + esc(t.name) + '</h3><p>' + esc(t.manager) + " · " + rec(t) + ' regular season</p></div></div>' +
       '<div class="bigscore"><div><p>Current Power Score</p><div class="num">' + t.score.toFixed(1) + '<span>/ 100</span></div></div><span class="rankbadge">Power #' + t.rank + '</span></div>' +
@@ -433,7 +423,7 @@
           (mine ? '#153047' : '#173b2c') + '" stroke="' + (mine ? '#3d789c' : '#3d825a') + '"/>';
         s += '<line class="np-connector" x1="' + (end + 5) + '" y1="' + y + '" x2="' + (end + 18) + '" y2="' + y + '" stroke="' +
           (highlighted ? color : focus ? "#536078" : t.color) + '" stroke-width="' + (highlighted ? 2.5 : 1.5) + '"/>';
-        s += '<g class="chartlabel' + (highlighted ? ' active' : '') + '" data-line="' + t.id + '" tabindex="0" role="button" aria-label="Select ' + esc(t.name) + (mine ? ', your team' : '') + '"><title>' + esc(t.name) + "</title>" +
+        s += '<g class="chartlabel' + (highlighted ? ' active' : '') + '" data-line="' + t.id + '" tabindex="0" role="button" aria-label="Select ' + esc(t.name) + (mine ? ', selected team' : '') + '"><title>' + esc(t.name) + "</title>" +
           '<rect class="labelhit" x="' + (end + 15) + '" y="' + (y - step / 2) + '" width="' + (W - end - 16) + '" height="' + step + '" fill="transparent"/>' +
           '<circle cx="' + (end + 34) + '" cy="' + y + '" r="11" fill="#263145"/><text x="' + (end + 34) + '" y="' + (y + 3) + '" text-anchor="middle" fill="#f3f6fb" font-size="8"' + (t.avatar ? ' visibility="hidden"' : '') + '">' + esc(initials(t)) + "</text>" +
           (t.avatar ? '<image href="' + esc(t.avatar) + '" x="' + (end + 23) + '" y="' + (y - 11) + '" width="22" height="22" preserveAspectRatio="xMidYMid slice" clip-path="url(#npEndAv' + t.id + ')"/>' : "") +
@@ -462,7 +452,7 @@
     el.scrollLeft = oldScroll;
     $("#npSwipeHint").textContent = detailed ? "Swipe horizontally to see every week →" : "";
     $("#npOtherLegend").style.display = focus ? "" : "none";
-    $("#npMineLegend").style.display = focus ? "" : "none";
+    $("#npMineLegend").style.display = focus && byId[ownId] ? "" : "none";
     $("#npFocusLegendWrap").style.display = focus && focus.id === ownId ? "none" : "";
     $("#npFocusLegend").textContent = focus ? "Highlighted: " + focus.name : "All teams";
     const firstLegend = $("#npFocusLegend").previousElementSibling;

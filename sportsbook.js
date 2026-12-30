@@ -28,7 +28,7 @@
     viewMode: "live",   // "live" (current week) | "final" (previous completed week)
     propFilter: "all",  // "all" | "league" | "winners"
     picks: [],          // [{ key, marketType, week, ... , stake }]
-    myTab: "open",      // "open" | "settled" | "league"
+    myTab: "league",    // "open" | "settled" | "league"
     ledgerTab: "leaders", // "leaders" | "balances" | "ledger"
     period: "season",
     showAllMine: false,
@@ -88,24 +88,16 @@
     return String(t.team || "TM").replace(/[^A-Za-z0-9]/g, "").slice(0, 3).toUpperCase() || "TM";
   }
 
+  let selectedBettingOwnerId = null;
+
   function getActiveOwnerId() {
-    if (typeof FAAB_LOCAL_IDENTITY !== "undefined" && FAAB_LOCAL_IDENTITY) return FAAB_LOCAL_IDENTITY;
-    try {
-      const saved = localStorage.getItem("nutLeagueFaabIdentity_v1");
-      if (saved) return saved;
-    } catch (_) {}
-    const t = getTeams()[0];
-    return t ? t.ownerId : null;
+    return selectedBettingOwnerId || null;
   }
 
   function setActiveOwnerId(ownerId) {
-    if (typeof FAAB_LOCAL_IDENTITY !== "undefined") window.FAAB_LOCAL_IDENTITY = ownerId || null;
-    try { localStorage.setItem("nutLeagueFaabIdentity_v1", ownerId || ""); } catch (_) {}
-    const legacySel = document.getElementById("bettingIdentitySelect");
-    if (legacySel && legacySel.value !== (ownerId || "")) {
-      legacySel.value = ownerId || "";
-      legacySel.dispatchEvent(new Event("change", { bubbles: true }));
-    }
+    selectedBettingOwnerId = ownerId || null;
+    state.myTab = selectedBettingOwnerId ? "open" : "league";
+    state.showAllMine = false;
     render();
   }
 
@@ -434,6 +426,7 @@
     }).then(function (hash) {
       state.submitting = false;
       if (typeof faabRememberPasscodeHash === "function") faabRememberPasscodeHash(ownerId, hash);
+      if (typeof FAAB_LOCAL_IDENTITY !== "undefined") FAAB_LOCAL_IDENTITY = ownerId;
       state.picks = [];
       state.sheetOpen = false;
       render();
@@ -519,13 +512,14 @@
   // ---------- RENDERING ----------
   function renderIdentityHtml(selectId, extraCls) {
     const ownerId = getActiveOwnerId();
-    const activeTeam = getTeamByOwner(ownerId) || getTeams()[0];
+    const activeTeam = getTeamByOwner(ownerId);
     const sorted = getTeams().slice().sort(function (a, b) { return a.team.localeCompare(b.team); });
     return '<div class="sb-identity ' + (extraCls || "") + '">' +
-      '<img class="sb-av" src="' + esc(activeTeam && activeTeam.avatar || "championship-trophy.webp") + '" alt="">' +
+      (activeTeam ? '<img class="sb-av" src="' + esc(activeTeam.avatar || "championship-trophy.webp") + '" alt="">' : '') +
       '<div style="flex:1;min-width:0">' +
-        '<label for="' + selectId + '">Betting as</label>' +
+        '<label for="' + selectId + '">Team for betting</label>' +
         '<select id="' + selectId + '" data-sb-identity="1">' +
+          '<option value=""' + (!activeTeam ? " selected" : "") + '>Choose a team…</option>' +
           sorted.map(function (t) {
             return '<option value="' + esc(t.ownerId) + '"' + (t.ownerId === ownerId ? " selected" : "") + '>' + esc(t.team) + '</option>';
           }).join("") +
@@ -675,7 +669,7 @@
 
   function renderSlipHtml() {
     const s = slipStats();
-    const activeTeam = getTeamByOwner(s.ownerId) || getTeams()[0] || { team: "Select team", manager: "" };
+    const activeTeam = getTeamByOwner(s.ownerId);
     const newEnabled = isNewMarketsWriteEnabled();
 
     let body = "";
@@ -729,12 +723,14 @@
       }
       if (s.invalid) {
         body += '<div class="sb-err" role="alert">' + (newEnabled ? 'Enter a whole number of at least 1 FAAB for each pick.' : 'Enter a bet amount first.') + '</div>';
+      } else if (!s.ownerId) {
+        body += '<div class="sb-warn" role="status">Choose a team on this sportsbook page to see its available FAAB and place the bet.</div>';
       } else if (s.over) {
         body += '<div class="sb-err" role="alert">This slip exceeds your available FAAB by ' + fmtNum(s.totalStake - s.avail) + '.</div>';
       }
 
       body += '<button type="button" class="sb-primary" data-sb-action="confirm"' + (s.canSubmit ? "" : " disabled") + '>' +
-        (s.hasPreviewOnly ? "Coming soon" : "Confirm " + fmtNum(s.totalStake) + " FAAB " + (state.picks.length === 1 ? "bet" : "bets")) +
+        (s.hasPreviewOnly ? "Coming soon" : !s.ownerId ? "Choose a team to bet" : "Confirm " + fmtNum(s.totalStake) + " FAAB " + (state.picks.length === 1 ? "bet" : "bets")) +
       '</button>';
       if (state.picks.length > 1) {
         body += '<div class="sb-slipfoot">Each pick is an individual bet submitted atomically.</div>';
@@ -750,9 +746,11 @@
         '</div>' +
       '</div>' +
       '<div class="sb-bettor">' +
-        '<div class="who"><img class="sb-av sm" src="' + esc(activeTeam.avatar || "championship-trophy.webp") + '" alt="">' +
-          '<div><b>' + esc(activeTeam.team) + '</b><small>' + esc(activeTeam.manager || "") + '</small></div></div>' +
-        '<div class="sb-balance"><b>' + fmtNum(s.avail) + '</b><small>Available FAAB</small></div>' +
+        (activeTeam
+          ? '<div class="who"><img class="sb-av sm" src="' + esc(activeTeam.avatar || "championship-trophy.webp") + '" alt="">' +
+              '<div><b>' + esc(activeTeam.team) + '</b><small>' + esc(activeTeam.manager || "") + '</small></div></div>' +
+            '<div class="sb-balance"><b>' + fmtNum(s.avail) + '</b><small>Available FAAB</small></div>'
+          : renderIdentityHtml("sbIdentitySlip", "sb-slip-team")) +
       '</div>' +
       body +
       '<div class="sb-slipfoot">' + lockSvg() + (newEnabled ? "Emulator test mode · all markets active" : "Live sync · spreads active, new markets coming soon") + '</div>';
@@ -795,7 +793,7 @@
     const ownerId = getActiveOwnerId();
     const activeTeam = getTeamByOwner(ownerId);
     const all = getAllWagers();
-    const mine = all.filter(function (w) { return w.ownerId === ownerId; });
+    const mine = all.filter(function (w) { return ownerId && w.ownerId === ownerId; });
     const open = mine.filter(function (w) { return w.status === "pending"; });
     const settled = mine.filter(function (w) { return w.status !== "pending"; });
     const list = state.myTab === "open" ? open : (state.myTab === "settled" ? settled : all);
@@ -810,17 +808,19 @@
       }
     } else {
       body = '<div class="sb-empty"><b>' + (state.myTab === "open" ? "No open bets" : "No settled bets") + '</b>' +
-        esc(activeTeam ? activeTeam.team : "This team") + ' has no ' + state.myTab + ' wagers yet.</div>';
+        esc(activeTeam ? activeTeam.team : "The league") + ' has no ' + state.myTab + ' wagers yet.</div>';
       if (!mine.length && all.length) {
         body += '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--sb-line)"><b style="font-size:13px">Recent league activity</b>' +
           all.slice(0, 3).map(function (w) { return renderWagerRow(w, true); }).join("") + '</div>';
       }
     }
 
-    return '<div class="sb-panelhead"><div><h3>My Bets</h3><p class="sb-panelsub">' + esc(activeTeam ? activeTeam.team : "") + ' · Spreads, ML, O/U &amp; Props</p></div>' +
+    return '<div class="sb-panelhead"><div><h3>' + (activeTeam ? 'Team Bets' : 'League Bets') + '</h3><p class="sb-panelsub">' + esc(activeTeam ? activeTeam.team : "All teams") + ' · Spreads, ML, O/U &amp; Props</p></div>' +
       '<button type="button" class="sb-secondary" data-sb-action="balances">All FAAB balances</button></div>' +
       '<div class="sb-tabs" role="tablist">' +
-        [['open', 'Open', open.length], ['settled', 'Settled', settled.length], ['league', 'League activity', all.length]].map(function (t) {
+        (activeTeam
+          ? [['open', 'Open', open.length], ['settled', 'Settled', settled.length], ['league', 'League activity', all.length]]
+          : [['league', 'League activity', all.length]]).map(function (t) {
           return '<button type="button" role="tab" data-sb-mytab="' + t[0] + '" aria-selected="' + (state.myTab === t[0] ? "true" : "false") + '">' + t[1] + ' (' + t[2] + ')</button>';
         }).join("") +
       '</div>' + body;
@@ -867,7 +867,7 @@
           const isMe = r.team.ownerId === ownerId;
           return '<tr class="' + (isMe ? "mine" : "") + '">' +
             '<td>' + (idx + 1) + '</td>' +
-            '<td><div class="sb-cellteam"><img class="sb-av sm" src="' + esc(r.team.avatar || "championship-trophy.webp") + '" alt=""><span>' + esc(r.team.team) + (isMe ? '<span class="sb-you">You</span>' : '') + '</span></div></td>' +
+            '<td><div class="sb-cellteam"><img class="sb-av sm" src="' + esc(r.team.avatar || "championship-trophy.webp") + '" alt=""><span>' + esc(r.team.team) + (isMe ? '<span class="sb-you">Selected</span>' : '') + '</span></div></td>' +
             (isBal
               ? '<td class="num">' + fmtNum(r.rem) + '</td><td class="num"><b>' + fmtNum(r.avail) + '</b></td>'
               : '<td class="num">' + r.wins + '–' + r.loss + '</td><td class="num ' + (r.net > 0 ? "sb-good" : r.net < 0 ? "sb-bad" : "sb-neutral") + '"><b>' + fmtSigned(r.net) + '</b></td>') +
@@ -896,7 +896,7 @@
       '<ol class="sb-rules">' +
         '<li><span class="sb-rulenum">1</span><div><b>Spreads, Over/Under &amp; League Props pay 1:1</b><p>A 25 FAAB bet returns 50 FAAB (stake + 25 profit). Exact pushes return your stake.</p></div></li>' +
         '<li><span class="sb-rulenum">2</span><div><b>Moneyline uses fair American odds</b><p>Pick the straight-up winner at no-vig odds derived from the matchup spread. Favorites pay less than 1:1; underdogs pay more.</p></div></li>' +
-        '<li><span class="sb-rulenum">3</span><div><b>Locks at kickoff, sealed until final</b><p>All markets lock at estimated Thursday kickoff. Open picks stay sealed in My Bets and the ledger until final Sleeper scores post.</p></div></li>' +
+        '<li><span class="sb-rulenum">3</span><div><b>Locks at kickoff, sealed until final</b><p>All markets lock at estimated Thursday kickoff. Open picks stay sealed in Team Bets and the ledger until final Sleeper scores post.</p></div></li>' +
         '<li><span class="sb-rulenum">4</span><div><b>Passcode-protected shared book</b><p>The league is the house. Confirming a bet slip uses your team passcode and checks your combined FAAB balance across all open bets.</p></div></li>' +
       '</ol>' +
       '<details class="sb-details"><summary>How lines work (formulas &amp; constants)</summary>' +
@@ -940,7 +940,7 @@
     const barHtml = s.locked
       ? '<span>Week ' + board.week + (board.isFinal ? ' · Final' : ' · Locked') + '</span><span class="review">Bet slip ' + icon("M6 15l6-6 6 6") + '</span>'
       : (!state.picks.length
-          ? '<span>Bet slip · 0 picks</span><span class="review">' + fmtNum(avail) + ' FAAB</span>'
+          ? '<span>Bet slip · 0 picks</span><span class="review">' + (ownerId ? fmtNum(avail) + ' FAAB' : 'Open') + '</span>'
           : '<span>' + state.picks.length + (state.picks.length === 1 ? ' pick' : ' picks') + ' · ' + fmtNum(s.totalStake) + ' FAAB</span><span class="review">Review ' + icon("M6 15l6-6 6 6") + '</span>');
 
     mount.innerHTML =
@@ -1193,7 +1193,7 @@
 
     showDialog(
       !isNewMarketsWriteEnabled() ? "Confirm wager" : "Confirm " + (state.picks.length === 1 ? "bet" : state.picks.length + " bets"),
-      '<p>Betting as <strong>' + esc(activeTeam ? activeTeam.team : "") + '</strong>. Losing bets permanently deduct FAAB from your waiver budget.</p>' +
+      '<p>Betting for <strong>' + esc(activeTeam ? activeTeam.team : "") + '</strong>. Losing bets permanently deduct FAAB from your waiver budget.</p>' +
         summary + passcodeField + '<div id="sbDialogErr" class="sb-err"></div>',
       '<div class="sb-dialogactions">' +
         '<button type="button" class="sb-secondary" data-sb-action="closedialog">Cancel</button>' +

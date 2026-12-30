@@ -27,7 +27,7 @@
   const full = p => esc((p.first + " " + p.last).trim() || p.name || "");
   const code = (r, s) => r + "." + String(s).padStart(2, "0");
   const sum = a => a.reduce((n, p) => n + (Number(p.value) || 0), 0);
-  const you = i => Number(i) === state.me ? '<span class="youtag">You</span>' : "";
+  const you = i => Number(i) === state.me ? '<span class="youtag">Selected</span>' : "";
   const av = i => team(i).avatar ? '<img class="av" src="' + esc(team(i).avatar) + '" alt="" loading="lazy">' : '<span class="av"></span>';
   const via = (o, c) => Number(o) !== Number(c) ? '<span class="via">⇄ via ' + short(o) + "</span>" : "";
   const posBadge = p => '<span class="pos ' + esc(p.group) + '">' + esc(p.pos) + "</span>";
@@ -59,12 +59,6 @@
       const nm = String(t.team || t.manager || ("Team " + id)).trim();
       D.teams[String(id)] = { id, ownerId: t.ownerId, name: nm, short: SHORT[id] || nm, manager: t.manager || "", avatar: t.avatar || "" };
     });
-    if (state.me == null || !state.meChosen) {
-      let owner = null;
-      try { owner = localStorage.getItem("nutLeagueFaabIdentity_v1"); } catch (_) {}
-      const t = owner ? list.find(x => x.ownerId === owner) : null;
-      state.me = t ? Number(t.rosterId) : 1;
-    }
   }
 
   // ------------------------------------------------------------------
@@ -331,19 +325,23 @@
     const sel = $("#ndTeamSelect");
     if (!sel) return;
     const ids = teamIds();
-    sel.innerHTML = [state.me, ...ids.filter(i => i !== state.me)].map(i => '<option value="' + i + '"' + (i === state.me ? " selected" : "") + ">" + name(i) + "</option>").join("");
+    sel.innerHTML = '<option value=""' + (state.me == null ? " selected" : "") + '>All teams</option>' + ids.map(i => '<option value="' + i + '"' + (i === state.me ? " selected" : "") + ">" + name(i) + "</option>").join("");
   }
 
   function renderHub() {
     const el = $("#ndHub"); if (!el) return;
     let right = "";
-    if (D.future) {
+    if (D.future && state.me == null) {
+      const next = D.future.filter(p => p.year === 2027);
+      right = '<div class="hubpick"><div><div class="you" style="font-weight:800">All ' + teamIds().length + ' teams</div><p>' + next.length + ' picks in 2027 · choose a team above to highlight its picks</p></div>' +
+        '<button class="hubpicklink" data-action="jump" data-value="ndOwned">All picks ↓</button></div>';
+    } else if (D.future) {
       const mine = owned(state.me, 2027), first = mine[0];
-      right = '<div class="hubpick"><div><div class="you" style="font-weight:800">' + (first ? "You pick #" + overallNo(first) : "No 2027 picks") + "</div>" +
+      right = '<div class="hubpick"><div><div class="you" style="font-weight:800">' + (first ? short(state.me) + " picks #" + overallNo(first) : "No 2027 picks") + "</div>" +
         "<p>" + (first ? (first.final ? "" : "Projected ") + code(first.round, first.slot) + (first.orig !== state.me ? " · ⇄ via " + short(first.orig) : "") + " · " + mine.length + " pick" + (mine.length === 1 ? "" : "s") + " in 2027" : name(state.me)) + "</p></div>" +
-        '<button class="hubpicklink" data-action="jump" data-value="ndOwned">Your picks ↓</button></div>';
+        '<button class="hubpicklink" data-action="jump" data-value="ndOwned">Team picks ↓</button></div>';
     } else {
-      right = '<div class="hubpick"><div><div class="you" style="font-weight:800">' + name(state.me) + '</div><p>' + (D.futureFailed ? "Pick ownership unavailable right now" : "Loading picks…") + "</p></div></div>";
+      right = '<div class="hubpick"><div><div class="you" style="font-weight:800">' + (state.me == null ? "All teams" : name(state.me)) + '</div><p>' + (D.futureFailed ? "Pick ownership unavailable right now" : "Loading picks…") + "</p></div></div>";
     }
     el.innerHTML = '<div><h2><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>2027 Rookie Draft · Date TBD</h2><p class="hubformat">4 rounds · Linear · 48 picks · 90-second timer</p></div>' + right;
   }
@@ -356,13 +354,13 @@
     const ordered = priority(ps);
     const hasMine = ps.some(p => p.owner === state.me);
     let pin = "";
-    if (!hasMine) {
+    if (state.me != null && !hasMine) {
       const first = owned(state.me, 2027)[0];
-      pin = '<div class="pinbar"><span class="pintitle"><b>' + short(state.me) + "</b> has no Round " + r + ' pick.</span><div class="pinlist">' + (first ? '<button class="hubpicklink" data-action="order" data-value="' + first.round + '">Your first: ' + code(first.round, first.slot) + " →</button>" : "") + "</div></div>";
+      pin = '<div class="pinbar"><span class="pintitle"><b>' + short(state.me) + "</b> has no Round " + r + ' pick.</span><div class="pinlist">' + (first ? '<button class="hubpicklink" data-action="order" data-value="' + first.round + '">First pick: ' + code(first.round, first.slot) + " →</button>" : "") + "</div></div>";
     }
     const setCount = D.order.filter(o => o.final).length;
     const hasVals = ps.some(p => p.value != null);
-    el.innerHTML = '<div class="sectionhead"><div><h2>Projected 2027 draft order</h2><p>Article VI · ' + setCount + " slot" + (setCount === 1 ? "" : "s") + " set, " + (12 - setCount) + " decided in Week 17. Your picks are pinned first.</p></div><div class=\"headtools\">" + seg([1, 2, 3, 4].map(n => [n, "Round " + n]), r, "order", "Projected draft round") + "</div></div>" +
+    el.innerHTML = '<div class="sectionhead"><div><h2>Projected 2027 draft order</h2><p>Article VI · ' + setCount + " slot" + (setCount === 1 ? "" : "s") + " set, " + (12 - setCount) + " decided in Week 17." + (state.me != null ? ' Selected team picks are pinned first.' : "") + "</p></div><div class=\"headtools\">" + seg([1, 2, 3, 4].map(n => [n, "Round " + n]), r, "order", "Projected draft round") + "</div></div>" +
       pin + '<div class="ordergrid">' + ordered.map(p => {
         const o = D.order.find(x => x.slot === p.slot) || {};
         return '<div class="orderitem ' + (p.owner === state.me ? "mine" : "") + '"><span class="slotnum">' + code(r, p.slot) + "</span>" + av(p.owner) + '<div class="orderteam"><span class="owner">' + name(p.owner) + you(p.owner) + "</span>" + via(p.orig, p.owner) + '<span class="orderbasis">' + (o.final ? "✓ Set" : "◌ Projected") + " · " + esc(String(o.basis || "").replace(" bracket", "")) + "</span></div>" + (p.value != null ? '<span class="val" aria-label="Pick value ' + p.value + '">' + fmt(p.value) + "</span>" : "") + "</div>";
@@ -394,7 +392,9 @@
           return '<td><div class="chips">' + h + "</div></td>";
         }).join("") + '<td class="total"><b>' + fmt(sum(all)) + "</b><small>" + all.length + " picks</small></td></tr>";
     }).join("");
-    el.innerHTML = '<div class="sectionhead"><div><h2>Picks owned, ' + years[0] + "–" + years[years.length - 1] + '</h2><p><b style="color:var(--ink)">' + name(state.me) + "</b> · " + mine.length + " picks · " + fmt(sum(mine)) + ' total value</p></div><div class="headtools">' + seg([["0", "Owned picks"], ["1", "Include traded-away"]], state.showAway ? "1" : "0", "away", "Show traded-away picks") + "</div></div>" +
+    el.innerHTML = '<div class="sectionhead"><div><h2>Picks owned, ' + years[0] + "–" + years[years.length - 1] + '</h2><p>' + (state.me == null
+          ? '<b style="color:var(--ink)">All teams</b> · ' + D.future.length + " picks"
+          : '<b style="color:var(--ink)">' + name(state.me) + "</b> · " + mine.length + " picks · " + fmt(sum(mine)) + " total value") + '</p></div><div class="headtools">' + seg([["0", "Owned picks"], ["1", "Include traded-away"]], state.showAway ? "1" : "0", "away", "Show traded-away picks") + "</div></div>" +
       '<div class="scroll" tabindex="0" role="region" aria-label="Owned draft picks by team"><table class="owned"><thead><tr><th class="frozen" scope="col">Team</th>' +
       years.map(y => '<th scope="col"><div class="ownedyear"><span>' + y + '</span><span style="font-weight:400;color:var(--muted)">' + (y === years[0] && D.order ? "Projected order" : "Slots not set") + "</span></div></th>").join("") +
       '<th class="total" scope="col">Total value</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
@@ -422,7 +422,7 @@
     const filtering = state.q.trim() || state.pos !== "all";
     const map = new Map(dr.picks.map(p => [p.round + ":" + p.slot, p]));
     let h = '<div class="scroll ' + (mini ? "minigrid" : "boardscroll") + '" tabindex="0" role="region" aria-label="' + dr.year + ' draft board"><table class="board"><colgroup><col class="roundcol">' + cols.map(() => "<col>").join("") + '</colgroup><thead><tr><th class="roundlabel" scope="col">Rd</th>';
-    h += cols.map(s => { const i = dr.slots[s]; return '<th scope="col" class="' + (i === state.me ? "mine" : "") + '" title="Original slot ' + s + ": " + name(i) + '"><span class="colslot">Slot ' + s + (i === state.me ? " · You" : "") + '</span><span class="colteam">' + short(i) + "</span></th>"; }).join("");
+    h += cols.map(s => { const i = dr.slots[s]; return '<th scope="col" class="' + (i === state.me ? "mine" : "") + '" title="Original slot ' + s + ": " + name(i) + '"><span class="colslot">Slot ' + s + (i === state.me ? " · Selected" : "") + '</span><span class="colteam">' + short(i) + "</span></th>"; }).join("");
     h += "</tr></thead><tbody>";
     for (let r = 1; r <= dr.rounds; r++) {
       const rev = dr.type === "snake" && r % 2 === 0;
@@ -460,14 +460,14 @@
     const limited = !state.q && state.pos === "all" && dr.rounds > state.limit;
     const rounds = [...new Set(ps.map(p => p.round))].sort((a, b) => a - b);
     const mine = ps.filter(p => p.owner === state.me);
-    h += '<div class="listgroup"><h3 class="grouphead mine"><span>' + name(state.me) + you(state.me) + "</span><small>" + mine.length + ' picks</small></h3><div class="plist">' +
+    if (state.me != null) h += '<div class="listgroup"><h3 class="grouphead mine"><span>' + name(state.me) + you(state.me) + "</span><small>" + mine.length + ' picks</small></h3><div class="plist">' +
       (mine.length ? mine.map(listItem).join("") : '<div class="empty">No matching picks for this team</div>') + "</div></div>";
     for (const r of rounds) {
       if (limited && r > state.limit) break;
       const others = ps.filter(p => p.round === r && p.owner !== state.me);
       const own = ps.filter(p => p.round === r && p.owner === state.me);
       h += '<div class="listgroup"><h3 class="grouphead"><span>Round ' + r + "</span><small>" + (dr.type === "snake" ? (r % 2 === 0 ? "← Slots 12 to 1" : "→ Slots 1 to 12") : "→ Slots 1 to 12") + '</small></h3><div class="plist">' +
-        others.map(listItem).join("") + (own.length ? '<div class="empty">Your pick' + (own.length > 1 ? "s " : " ") + own.map(p => code(p.round, p.slot)).join(", ") + " shown at the top</div>" : "") + "</div></div>";
+        others.map(listItem).join("") + (own.length ? '<div class="empty">' + short(state.me) + (own.length > 1 ? " picks " : " pick ") + own.map(p => code(p.round, p.slot)).join(", ") + " shown at the top</div>" : "") + "</div></div>";
     }
     if (limited) h += '<button type="button" class="morebtn" data-action="more">Show more rounds (' + (dr.rounds - state.limit) + " left)</button>";
     return h;
@@ -480,7 +480,7 @@
     const active = document.activeElement && document.activeElement.id;
     el.innerHTML = '<div class="sectionhead"><div><h2>Past draft boards</h2><p>' + state.year + " · " + (dr.type === "snake" ? "Snake · Inaugural startup draft" : "Linear · Rookie draft") + " · " + dr.rounds + " rounds · " + dr.picks.length + ' picks</p></div><div class="headtools">' + seg([2026, 2025, 2024, 2023].map(y => [y, y]), state.year, "year", "Draft year") + "</div></div>" +
       '<div class="boardtoolbar"><input type="search" id="ndBoardSearch" aria-label="Search draft board" placeholder="Search player, team, or position…" value="' + esc(state.q) + '"><div class="headtools" style="margin:0"><select id="ndPosFilter" aria-label="Filter by position"><option value="all">All positions</option>' + ["QB", "RB", "WR", "TE", "IDP"].map(g => "<option " + (state.pos === g ? "selected" : "") + ">" + g + "</option>").join("") + '</select><div class="mobileonly" style="flex:1">' + seg([["round", "By round"], ["team", "By team"]], state.view, "view", "Board view") + "</div></div></div>" +
-      '<div class="boardmeta"><div class="legend">' + legend + '<span>⇄ Traded pick</span></div><span class="sub" style="margin:0"><span class="desktopinline">Columns are original slots · Your slot first · </span>Current NFL team</span></div>' +
+      '<div class="boardmeta"><div class="legend">' + legend + '<span>⇄ Traded pick</span></div><span class="sub" style="margin:0"><span class="desktopinline">Columns are original slots · ' + (state.me != null ? 'Selected team first · ' : '') + '</span>Current NFL team</span></div>' +
       '<div id="ndBoardContent"></div>';
     renderBoardContent();
     if (active === "ndBoardSearch") { const s = $("#ndBoardSearch"); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
@@ -531,8 +531,9 @@
       const v = buildOverallVerdict(y);
       return '<article class="recap"><div class="recaphead"><h3>' + y + '</h3><span class="tag">' + (y === 2023 ? "Startup" : "Rookie draft") + "</span></div>" +
         (top ? '<div><div class="caption">First overall pick</div><div class="recplayer">' + posBadge(top) + "<div><b>" + full(top) + "</b><small>" + name(top.owner) + "</small></div></div></div>" : "") +
+        (state.me == null ? "" :
         '<div class="recmine"><div class="recgradehead">' + gradeChip(t && t.letter) + '<div><div class="caption">' + short(state.me) + '</div><div class="recgradesub">Team draft grade</div></div></div>' +
-        '<p class="teaser">' + esc(t ? t.narrative : (teams ? "No grade for this team." : "Grading against live player data…")) + "</p></div>" +
+        '<p class="teaser">' + esc(t ? t.narrative : (teams ? "No grade for this team." : "Grading against live player data…")) + "</p></div>") +
         '<div class="overallsmall' + (v ? " hasverdict" : "") + '"><b>Overall draft verdict' + (v ? " · avg " + esc(v.avgLetter) : "") + "</b><span>" + (v ? esc(teaser(v.text)) : "Grading…") + "</span></div>" +
         '<button type="button" class="readbtn" data-recap="' + y + '">Read full recap <span aria-hidden="true">→</span></button></article>';
     }).join("");
@@ -598,9 +599,12 @@
       return '<tr class="' + (i === state.me ? "mine" : "") + '"><td>' + name(i) + you(i) + '</td><td class="right">' + tp.length + "</td><td>" + (v ? full(v) : "—") + '</td><td class="right">' + fmt(tp.reduce((a, p) => a + p.pts, 0)) + "</td></tr>";
     }).join("");
     return "<p>" + (dr.type === "snake" ? "The inaugural startup draft: " + dr.rounds + " rounds, snake order." : "Four-round linear rookie draft.") + " " + name(ps[0].owner) + " made the first selection, " + full(ps[0]) + ". " + ps.filter(p => p.owner !== p.orig).length + " of " + ps.length + " picks were used by a different team than the original slot owner.</p>" +
-      '<div class="kpis"><div class="kpi"><small>Leading scorer</small><b style="font-size:16px">' + full(top) + "</b><small>" + fmt(top.pts) + ' pts</small></div><div class="kpi"><small>Best value (computed)</small><b style="font-size:16px">' + (b ? full(b) : "—") + "</b><small>" + (b ? "Pick #" + b.n + " → points #" + b.rank : "") + '</small></div><div class="kpi"><small>' + short(state.me) + "</small><b>" + mine.length + "</b><small>picks · " + fmt(mine.reduce((a, p) => a + p.pts, 0)) + " pts</small></div></div>" +
+      '<div class="kpis"><div class="kpi"><small>Leading scorer</small><b style="font-size:16px">' + full(top) + "</b><small>" + fmt(top.pts) + ' pts</small></div><div class="kpi"><small>Best value (computed)</small><b style="font-size:16px">' + (b ? full(b) : "—") + "</b><small>" + (b ? "Pick #" + b.n + " → points #" + b.rank : "") + '</small></div>' + (state.me == null
+        ? '<div class="kpi"><small>All teams</small><b>' + ps.length + "</b><small>picks · " + fmt(ps.reduce((a, p) => a + p.pts, 0)) + " pts</small></div>"
+        : '<div class="kpi"><small>' + short(state.me) + "</small><b>" + mine.length + "</b><small>picks · " + fmt(mine.reduce((a, p) => a + p.pts, 0)) + " pts</small></div>") + "</div>" +
+      (state.me == null ? "" :
       "<h3>" + name(state.me) + ' selections</h3><div class="detailscroll"><table class="detailtable"><thead><tr><th>Pick</th><th>Player</th><th class="right">Points</th><th class="right">Rank</th></tr></thead><tbody>' +
-      (mine.map(p => '<tr class="mine"><td>' + code(p.round, p.slot) + "</td><td>" + full(p) + " " + posBadge(p) + via(p.orig, p.owner) + '</td><td class="right">' + fmt(p.pts) + '</td><td class="right">#' + p.rank + "</td></tr>").join("") || '<tr><td colspan="4">No picks in this draft.</td></tr>') + "</tbody></table></div>" +
+      (mine.map(p => '<tr class="mine"><td>' + code(p.round, p.slot) + "</td><td>" + full(p) + " " + posBadge(p) + via(p.orig, p.owner) + '</td><td class="right">' + fmt(p.pts) + '</td><td class="right">#' + p.rank + "</td></tr>").join("") || '<tr><td colspan="4">No picks in this draft.</td></tr>') + "</tbody></table></div>") +
       '<h3 style="margin-top:20px">Team totals</h3><div class="detailscroll"><table class="detailtable"><thead><tr><th>Team</th><th class="right">Picks</th><th>Best value / top scorer</th><th class="right">Points</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
       "<p>Computed from league-scored NFL regular-season points, starting with the draft year. Rank gain = draft position − position when ranked by points within the same draft. This differs from the slot-relative grades above.</p>";
   }
@@ -674,7 +678,7 @@
   document.addEventListener("input", e => { if (e.target.id === "ndBoardSearch") { state.q = e.target.value; renderBoardContent(); } });
   document.addEventListener("change", e => {
     if (e.target.id === "ndPosFilter") { state.pos = e.target.value; renderBoardContent(); }
-    if (e.target.id === "ndTeamSelect") { state.me = Number(e.target.value); state.meChosen = true; renderAll(); }
+    if (e.target.id === "ndTeamSelect") { state.me = e.target.value === "" ? null : Number(e.target.value); state.meChosen = true; renderAll(); }
   });
 
   // ------------------------------------------------------------------
@@ -686,7 +690,7 @@
     const root = document.createElement("div");
     root.id = "nutDraft";
     root.innerHTML =
-      '<div class="nd-toolbar"><label for="ndTeamSelect">Viewing as</label><select id="ndTeamSelect" aria-label="Viewing as team"></select></div>' +
+      '<div class="nd-toolbar"><label for="ndTeamSelect">Highlight a team</label><select id="ndTeamSelect" aria-label="Highlight a team"><option value="">All teams</option></select></div>' +
       '<div class="content">' +
       '<section id="ndHub" class="panel hub" aria-label="Next draft"></section>' +
       '<section id="ndOrder"><div class="panel" id="ndOrderBody"></div></section>' +

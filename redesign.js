@@ -12,16 +12,16 @@
     matchups:     { label: "Season / Matchups",             tab: "season" },
     transactions: { label: "Moves / Transactions",          tab: "more" },
     draft:        { label: "Moves / Draft",                 tab: "more" },
-    franchise:    { label: "My Team / My Franchise",        tab: "team" },
-    faab:         { label: "My Team / Sportsbook",          tab: "betting" },
+    franchise:    { label: "Teams / Franchises",        tab: "team" },
+    faab:         { label: "Teams / Sportsbook",          tab: "betting" },
     records:      { label: "History / Record Book",         tab: "more" },
     awards:       { label: "History / Awards",              tab: "more" },
     timeline:     { label: "History / Timeline",            tab: "more" },
-    props:        { label: "My Team / Sportsbook",          tab: "betting" },
+    props:        { label: "Teams / Sportsbook",          tab: "betting" },
     players:      { label: "Moves / Players",               tab: "more" },
-    lineup:       { label: "My Team / Lineup",              tab: "team" },
-    waivers:      { label: "My Team / Waivers",             tab: "team" },
-    trades:       { label: "My Team / Trades",              tab: "team" },
+    lineup:       { label: "Teams / Lineup",              tab: "team" },
+    waivers:      { label: "Teams / Waivers",             tab: "team" },
+    trades:       { label: "Teams / Trades",              tab: "team" },
     globalrank:   { label: "History / Global Rank",         tab: "more" }
   };
 
@@ -96,14 +96,7 @@
   }
 
   function getActiveOwnerId() {
-    if (selectedFranchiseOwnerId) return selectedFranchiseOwnerId;
-    if (typeof FAAB_LOCAL_IDENTITY !== "undefined" && FAAB_LOCAL_IDENTITY) return FAAB_LOCAL_IDENTITY;
-    try {
-      const saved = localStorage.getItem("nutLeagueFaabIdentity_v1");
-      if (saved) return saved;
-    } catch (_) {}
-    const t = getTeams()[0];
-    return t ? t.ownerId : null;
+    return selectedFranchiseOwnerId || null;
   }
 
   function getTeamByOwner(ownerId) {
@@ -471,62 +464,6 @@
   };
 
   // =========================================================================
-  // RENDER: SIDEBAR IDENTITY & TOPBAR
-  // =========================================================================
-  function renderIdentityChrome() {
-    const t = getTeamByOwner(getActiveOwnerId());
-    if (!t) return;
-    const meName = document.getElementById("dsMeName");
-    const meMgr = document.getElementById("dsMeMgr");
-    const meAv = document.getElementById("dsMeAvatar");
-    const topId = document.getElementById("dsTopIdentity");
-    if (meName) meName.textContent = t.team;
-    if (meMgr) meMgr.textContent = t.manager;
-    if (meAv && t.avatar) {
-      meAv.innerHTML = '<img src="' + esc(t.avatar) + '" alt="' + esc(t.team) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">';
-    }
-    const signedIn = !!(typeof FAAB_LOCAL_IDENTITY !== "undefined" && FAAB_LOCAL_IDENTITY);
-    // A signed-in indicator should always identify the signed-in team, even when
-    // the user is browsing another franchise.
-    const signedTeam = signedIn ? getTeams().find(x => String(x.ownerId) === String(FAAB_LOCAL_IDENTITY)) : null;
-    const identity = signedTeam || t;
-    const isSignedIn = signedIn && !!signedTeam;
-    const identityLabel = (isSignedIn ? "Signed in as " : "Viewing as ") + identity.team;
-    const initial = String(identity.team || "NF").trim().split(/\s+/).slice(0, 2).map(w => Array.from(w)[0] || "").join("").toUpperCase();
-
-    if (topId) {
-      const avatarHtml = identity.avatar
-        ? '<img src="' + esc(identity.avatar) + '" alt="">'
-        : '<span aria-hidden="true">' + esc(initial || "NF") + '</span>';
-      const key = (identity.avatar || "") + "|" + identityLabel;
-      if (topId.dataset.identityKey !== key) {
-        topId.innerHTML = avatarHtml;
-        topId.dataset.identityKey = key;
-        const img = topId.querySelector("img");
-        if (img) img.addEventListener("error", () => {
-          const fallback = document.createElement("span");
-          fallback.setAttribute("aria-hidden", "true");
-          fallback.textContent = initial || "NF";
-          img.replaceWith(fallback);
-        }, { once: true });
-      }
-      topId.classList.toggle("is-signed-in", isSignedIn);
-      topId.setAttribute("aria-label", identityLabel);
-      topId.setAttribute("title", identityLabel);
-    }
-    const meStatus = document.getElementById("dsMeStatus");
-    if (meStatus) {
-      meStatus.textContent = identityLabel;
-      meStatus.classList.toggle("is-signed-in", isSignedIn);
-    }
-    const franchiseIdentity = document.getElementById("dsFranchiseIdentity");
-    if (franchiseIdentity) {
-      franchiseIdentity.textContent = identityLabel;
-      franchiseIdentity.classList.toggle("is-signed-in", isSignedIn);
-    }
-  }
-
-  // =========================================================================
   // RENDER: HOME ("THE NUT HALL")
   // =========================================================================
   function renderHomePage() {
@@ -534,7 +471,7 @@
     if (!mount) return;
     const { rows } = computeAdvancedMetrics();
     const activeOwner = getActiveOwnerId();
-    const activeRow = rows.find(r => r.team.ownerId === activeOwner) || rows[0];
+    const activeRow = activeOwner ? (rows.find(r => r.team.ownerId === activeOwner) || null) : null;
     const latestEp = (typeof NUTCAST_MANIFEST !== "undefined" && Array.isArray(NUTCAST_MANIFEST) && NUTCAST_MANIFEST[0]) ? NUTCAST_MANIFEST[0] : null;
     const wkLabel = latestEp ? ("Week " + latestEp.week + " · " + latestEp.season) : "2026 Season";
     const champObj = (typeof FALLBACK_HISTORY !== "undefined" && FALLBACK_HISTORY[0]) ? FALLBACK_HISTORY[0].champion : null;
@@ -542,7 +479,7 @@
 
     // Top 6 standings preview
     const stRowsHtml = rows.slice(0, 6).map((r, idx) => {
-      const isMe = activeRow && r.team.ownerId === activeRow.team.ownerId;
+      const isMe = false;
       const luckStr = (r.luck >= 0 ? "+" : "") + r.luck.toFixed(1);
       const luckCls = r.luck >= 0 ? "ds-luck-pos" : "ds-luck-neg";
       return '<tr class="' + (isMe ? "ds-row-me" : "") + '">' +
@@ -559,13 +496,10 @@
       '</tr>';
     }).join("");
 
-    // Rivalry Hub preview (active team vs rival)
-    const teamA = activeRow ? activeRow.team : getTeams()[0];
-    let rivalId = null;
-    if (typeof RIVALRIES !== "undefined" && teamA) {
-      const pair = RIVALRIES.find(p => p[0] === teamA.ownerId || p[1] === teamA.ownerId);
-      if (pair) rivalId = pair[0] === teamA.ownerId ? pair[1] : pair[0];
-    }
+    // Home features the league's first rivalry, independent of the visitor.
+    const firstRivalry = (typeof RIVALRIES !== "undefined" && Array.isArray(RIVALRIES)) ? RIVALRIES[0] : null;
+    const teamA = firstRivalry ? (getTeams().find(t => t.ownerId === firstRivalry[0]) || getTeams()[0]) : getTeams()[0];
+    const rivalId = firstRivalry ? firstRivalry[1] : null;
     const teamB = getTeamByOwner(rivalId) || getTeams()[1] || teamA;
     const h2h = (typeof HEAD_TO_HEAD !== "undefined" && HEAD_TO_HEAD && teamA && teamB && HEAD_TO_HEAD[teamA.ownerId] && HEAD_TO_HEAD[teamA.ownerId][teamB.ownerId])
       ? HEAD_TO_HEAD[teamA.ownerId][teamB.ownerId]
@@ -677,19 +611,17 @@
       '<div class="ds-grid-2-eq">' +
         '<article class="ds-card">' +
           '<div class="ds-chead">' +
-            '<h3>My Franchise · Trophy Shelf</h3>' +
-            '<button type="button" class="ds-btn ghost" onclick="dsNavigate(\'franchise\')">Full Profile →</button>' +
+            '<h3>League Franchises</h3>' +
+            '<button type="button" class="ds-btn ghost" onclick="dsNavigate(\'teams\')">All 12 Franchises →</button>' +
           '</div>' +
-          (activeRow ? (
-            '<div class="ds-shelf">' +
-              '<img class="ds-shelf-bg" src="' + esc(getTrophyBg(activeRow.team.ownerId)) + '" alt="Owner Trophy Case" loading="lazy">' +
-              '<div class="ds-shelf-overlay">' +
-                '<div class="ds-plaque"><b>' + esc(activeRow.team.team) + '</b> · ' + activeRow.wins + '-' + activeRow.losses + '</div>' +
-                '<div class="ds-plaque">Manager Rating*: <b>' + activeRow.managerRating + '/100</b></div>' +
-                '<div class="ds-plaque">Titles: <b>' + activeRow.titles + '</b> · Playoffs: <b>' + activeRow.playoffApps + '</b></div>' +
-              '</div>' +
-            '</div>'
-          ) : '') +
+          '<div class="ds-shelf">' +
+            '<img class="ds-shelf-bg" src="owner-trophy-case.webp" alt="" loading="lazy">' +
+            '<div class="ds-shelf-overlay">' +
+              '<div class="ds-plaque"><b>' + getTeams().length + '</b> franchises</div>' +
+              (rows[0] ? '<div class="ds-plaque">2026 leader: <b>' + esc(rows[0].team.team) + '</b> · ' + rows[0].wins + '-' + rows[0].losses + '</div>' : '') +
+              '<div class="ds-plaque">Reigning champ: <b>' + esc(champName) + '</b></div>' +
+            '</div>' +
+          '</div>' +
         '</article>' +
 
         '<article class="ds-card">' +
@@ -811,7 +743,7 @@
     const maxPf = Math.max(1, ...rows.map(r => r.fpts));
 
     const trs = rows.map((r, i) => {
-      const isMe = r.team.ownerId === activeOwner;
+      const isMe = false;
       const luckStr = (r.luck >= 0 ? "+" : "") + r.luck.toFixed(1);
       const luckCls = r.luck >= 0 ? "ds-luck-pos" : "ds-luck-neg";
       const apStr = (r.apW + r.apL > 0) ? (r.apW + "-" + r.apL) : "—";
@@ -880,7 +812,7 @@
     const teams = getTeams();
     if (teams.length < 2) return;
 
-    if (!compareOwnerA) compareOwnerA = getActiveOwnerId() || teams[0].ownerId;
+    if (!compareOwnerA) compareOwnerA = teams[0].ownerId;
     if (!compareOwnerB || compareOwnerB === compareOwnerA) {
       const other = teams.find(t => t.ownerId !== compareOwnerA);
       compareOwnerB = other ? other.ownerId : teams[1].ownerId;
@@ -1068,7 +1000,40 @@
     if (!rows.length) return;
 
     const ownerId = getActiveOwnerId();
-    const row = rows.find(r => r.team.ownerId === ownerId) || rows[0];
+    const row = ownerId ? (rows.find(r => r.team.ownerId === ownerId) || null) : null;
+    const teamOpts = '<option value="">Choose a franchise…</option>' + rows.map(r =>
+      '<option value="' + esc(r.team.ownerId) + '"' + (row && r.team.ownerId === row.team.ownerId ? ' selected' : '') + '>' + esc(r.team.team) + ' (' + esc(r.team.manager) + ')</option>'
+    ).join("");
+    const bindPicker = () => {
+      document.querySelectorAll("#dsFranchisePicker, [data-ds-franchise]").forEach(el => {
+        if (el.tagName === "SELECT") el.addEventListener("change", e => {
+          selectedFranchiseOwnerId = e.target.value || null;
+          renderFranchisePage();
+        });
+        else el.addEventListener("click", () => {
+          selectedFranchiseOwnerId = el.getAttribute("data-ds-franchise");
+          renderFranchisePage();
+        });
+      });
+    };
+    if (!row) {
+      mount.innerHTML =
+        '<article class="ds-card" style="margin-bottom:16px">' +
+          '<div class="ds-team-picker">' +
+            '<label for="dsFranchisePicker">Franchise</label>' +
+            '<select id="dsFranchisePicker" class="ds-select">' + teamOpts + '</select>' +
+          '</div>' +
+          '<p style="margin:0;color:var(--ds-slate)">Choose any team to see its franchise profile.</p>' +
+          '<div class="ds-team-grid">' + getTeams().map(team =>
+            '<button type="button" data-ds-franchise="' + esc(team.ownerId) + '">' +
+              '<img src="' + esc(team.avatar || "championship-trophy.webp") + '" alt="" loading="lazy">' +
+              '<span><b>' + esc(team.team) + '</b><small>' + esc(team.manager || "") + ' · ' + team.wins + '-' + team.losses + '</small></span>' +
+            '</button>'
+          ).join("") + '</div>' +
+        '</article>';
+      bindPicker();
+      return;
+    }
     const t = row.team;
 
     // Best rivals & toughest nemeses from HEAD_TO_HEAD
@@ -1084,10 +1049,6 @@
     }
     const bestRivals = h2hList.slice().sort((a, b) => b.diff - a.diff).slice(0, 3);
     const nemeses = h2hList.slice().sort((a, b) => a.diff - b.diff).slice(0, 3);
-
-    const teamOpts = rows.map(r =>
-      '<option value="' + esc(r.team.ownerId) + '"' + (r.team.ownerId === t.ownerId ? ' selected' : '') + '>' + esc(r.team.team) + ' (' + esc(r.team.manager) + ')</option>'
-    ).join("");
 
     const ratingBars = [
       { lbl: "2026 Win % (30%)", val: Math.round(row.winPct * 100) },
@@ -1150,12 +1111,7 @@
         '</article>' +
       '</div>';
 
-    document.getElementById("dsFranchisePicker")?.addEventListener("change", e => {
-      selectedFranchiseOwnerId = e.target.value;
-      renderIdentityChrome();
-      renderFranchisePage();
-      renderHomePage();
-    });
+    bindPicker();
   }
 
   // =========================================================================
@@ -1468,7 +1424,7 @@
     const wagers = (typeof FAAB_WAGERS !== "undefined" && Array.isArray(FAAB_WAGERS))
       ? FAAB_WAGERS
       : ((typeof getFaabBook === "function" && getFaabBook() && Array.isArray(getFaabBook().wagers)) ? getFaabBook().wagers : []);
-    const activeOwner = getActiveOwnerId();
+    const activeOwner = (typeof FAAB_LOCAL_IDENTITY !== "undefined" && FAAB_LOCAL_IDENTITY) || null;
     const bankroll = (typeof getAvailableFaab === "function" && activeOwner)
       ? Math.round(getAvailableFaab(activeOwner))
       : 4000;
@@ -1643,7 +1599,6 @@
   }
 
   function renderAllLiveViews() {
-    renderIdentityChrome();
     renderHomePage();
     renderNutcastPage();
     renderStandingsMetrics();
@@ -1710,9 +1665,6 @@
     // Sidebar Rivalry art -> Matchups Rivalry
     document.getElementById("dsSideRivalry")?.addEventListener("click", () => navigate("matchups", "matchups-rivalry"));
 
-    // Sidebar Me -> Franchise
-    document.getElementById("dsSideMe")?.addEventListener("click", () => navigate("franchise"));
-
     // Lazy-load below-the-fold images across the document
     document.querySelectorAll("img").forEach(img => {
       if (!img.hasAttribute("loading") && !img.closest(".ds-hero") && !img.closest(".ds-brand")) {
@@ -1720,10 +1672,9 @@
       }
     });
 
-    // Listen for identity changes on the existing betting identity select
-    document.getElementById("bettingIdentitySelect")?.addEventListener("change", e => {
-      if (e.target.value) selectedFranchiseOwnerId = e.target.value;
-      setTimeout(renderAllLiveViews, 150);
+    // Preserve an explicitly chosen betting team's franchise independence.
+    document.getElementById("bettingIdentitySelect")?.addEventListener("change", () => {
+      setTimeout(renderFaabKpis, 150);
     });
   }
 
