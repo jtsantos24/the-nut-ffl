@@ -1802,7 +1802,8 @@
       const rb0 = parseRecordHash();
       const initialMapped = LEGACY_MAP[startPage];
       const initialSub = initialMapped && (initialMapped.page === "standings" || aliasForSubTab(initialMapped.sub)) ? initialMapped.sub : null;
-      history.replaceState({ ds: true, page: currentPage, sub: initialSub, rb: rb0 }, "", location.hash || ("#" + currentPage));
+      const initialUrl = qPage === "props" ? location.pathname + location.search + "#props" : (location.hash || ("#" + currentPage));
+      history.replaceState({ ds: true, page: currentPage, sub: initialSub, rb: rb0 }, "", initialUrl);
       if (rb0 && window.NutRecords && window.NutRecords.applyHistory) window.NutRecords.applyHistory(rb0);
     } catch (_) {}
 

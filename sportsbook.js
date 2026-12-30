@@ -4,8 +4,8 @@
    - Never alters or re-settles existing faab_wagers documents.
    - New markets (ML, O/U, Props) write to faab_market_wagers ONLY when
      ?sbtest=1 AND running against the local Firestore emulator (or test mock).
-   - On production / preview, spread bets work as today; ML, O/U, and Props
-     are preview-only with writes disabled.
+   - On production, spread bets work as today; ML, O/U, and Props
+     are coming soon with selection, writes, and settlement disabled.
    ========================================================================== */
 (function () {
   "use strict";
@@ -130,6 +130,9 @@
 
   // Combined balance across BOTH faab_wagers and faab_market_wagers so nobody can over-bet.
   function getCombinedAvailableFaab(ownerId) {
+    if (!isNewMarketsWriteEnabled() && typeof getAvailableFaab === "function") {
+      return getAvailableFaab(ownerId);
+    }
     const t = getTeamByOwner(ownerId);
     if (!t) return 0;
     const base = typeof faabRealRemainingForRoster === "function"
@@ -143,9 +146,9 @@
   // Expose combined balance helper for tests & external consumers
   window.getCombinedAvailableFaab = getCombinedAvailableFaab;
 
-  // Subscribe read-only to faab_market_wagers when Firebase is ready.
+  // Subscribe to faab_market_wagers only in the emulator/test path.
   function ensureMarketSubscription() {
-    if (MARKET_SUBSCRIBED) return;
+    if (MARKET_SUBSCRIBED || !isNewMarketsWriteEnabled()) return;
     if (typeof FAAB_FIREBASE_ENABLED === "undefined" || !FAAB_FIREBASE_ENABLED || !window.__FAAB_FB) return;
     MARKET_SUBSCRIBED = true;
     const fb = window.__FAAB_FB;
@@ -299,11 +302,14 @@
 
     state.picks.forEach(function (p) {
       const s = Number(p.stake);
-      if (!Number.isInteger(s) || s < 1) {
+      const valid = !newEnabled && p.marketType === "spread"
+        ? (Number.isFinite(s) && s > 0)
+        : (Number.isInteger(s) && s >= 1);
+      if (!valid) {
         invalid = true;
       } else {
         totalStake += s;
-        totalReturn += ENG.calculatePotentialPayout(s, p.marketType, p.americanOdds);
+        totalReturn += !newEnabled && p.marketType === "spread" ? s * 2 : ENG.calculatePotentialPayout(s, p.marketType, p.americanOdds);
       }
       if (p.marketType !== "spread" && !newEnabled) hasPreviewOnly = true;
     });
@@ -325,17 +331,57 @@
   }
 
   // Atomic multi-bet submission across faab_wagers (spread) + faab_market_wagers (ml/ou/prop).
+  function slipSuccessMessage(picks) {
+    if (isNewMarketsWriteEnabled() && picks.some(function (p) { return p.marketType !== "spread" && picks.length === 1; })) {
+      return "Bet placed: " + Number(picks[0].stake) + " FAAB on " + picks[0].title + ".";
+    }
+    if (picks.length === 1) {
+      const ctx = Object.assign({}, picks[0], { amount: Number(picks[0].stake), spread: Number(picks[0].spread) });
+      return "Bet placed: " + ctx.amount + " FAAB on " + ctx.pickTeamName + " " + formatSpread(ctx.spread) + ".";
+    }
+    if (picks.every(function (p) { return p.marketType === "spread"; })) {
+      const total = picks.reduce(function (sum, p) { return sum + Number(p.stake); }, 0);
+      return "Bet placed: " + total + " FAAB on " + picks.map(function (p) {
+        return p.pickTeamName + " " + formatSpread(Number(p.spread)) + " (" + Number(p.stake) + " FAAB)";
+      }).join(", ") + ".";
+    }
+    const total = picks.reduce(function (sum, p) { return sum + Number(p.stake); }, 0);
+    return "Placed " + picks.length + " bets (" + fmtNum(total) + " FAAB).";
+  }
+
+  function slipErrorMessage(err) {
+    if (err && err.code === "permission-denied") return "Incorrect passcode — bet not placed.";
+    if (err && err.code === "no-passcode") return "Enter your passcode first.";
+    if (err && err.message === "crypto-unavailable") return "Your browser can't verify a passcode on this connection.";
+    if (err && (err.code === "coming-soon" || err.code === "invalid-slip")) return "That bet is no longer valid — check your available FAAB.";
+    if (err && err.code === "locked") return "Betting for Week " + err.week + " is locked.";
+    return "Couldn't reach the shared betting ledger — check your connection and try again.";
+  }
+
   function submitSlipAtomic(rawPasscode) {
     const stats = slipStats();
+    if (!isNewMarketsWriteEnabled() && state.picks.some(function (p) { return p.marketType !== "spread"; })) {
+      return Promise.reject({ code: "coming-soon" });
+    }
     if (!stats.canSubmit) return Promise.reject({ code: "invalid-slip" });
+    if (state.submitting) return Promise.reject({ code: "submitting" });
+    const submitted = state.picks.map(function (p) { return Object.assign({}, p); });
     const ownerId = stats.ownerId;
-    const board = currentBoardData();
     const season = typeof FAAB_CURRENT_SEASON !== "undefined" ? FAAB_CURRENT_SEASON : "2026";
     const nowIso = new Date().toISOString();
 
+    if (!isNewMarketsWriteEnabled()) {
+      const lockedPick = submitted.find(function (p) { return typeof isWeekLocked === "function" && isWeekLocked(p.week); });
+      if (lockedPick) {
+        const err = { code: "locked", week: lockedPick.week };
+        if (typeof showBettingToast === "function") showBettingToast(slipErrorMessage(err));
+        return Promise.reject(err);
+      }
+    }
+
     // Local-only fallback when Firebase is disabled
     if (typeof FAAB_FIREBASE_ENABLED === "undefined" || !FAAB_FIREBASE_ENABLED) {
-      state.picks.forEach(function (p) {
+      submitted.forEach(function (p) {
         if (p.marketType === "spread") {
           const w = buildSpreadDoc(ownerId, season, nowIso, p);
           w.id = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -350,20 +396,20 @@
       state.picks = [];
       state.sheetOpen = false;
       render();
-      if (typeof showBettingToast === "function") showBettingToast("Bet slip placed.");
+      if (typeof showBettingToast === "function") showBettingToast(slipSuccessMessage(submitted));
       return Promise.resolve();
     }
 
     const hashPromise = rawPasscode
       ? faabHashPasscode(rawPasscode)
       : Promise.resolve(faabCachedPasscodeHash(ownerId));
-
+    state.submitting = true;
     return hashPromise.then(function (hash) {
       if (!hash) return Promise.reject({ code: "no-passcode" });
       const fb = window.__FAAB_FB;
       const batch = fb.writeBatch(fb.db);
 
-      state.picks.forEach(function (p) {
+      submitted.forEach(function (p) {
         const proofId = faabNewProofId();
         batch.set(fb.doc(fb.db, "faab_write_proofs", proofId), {
           ownerId: ownerId,
@@ -375,7 +421,7 @@
           docData.proofId = proofId;
           batch.set(ref, docData);
         } else {
-          if (!isNewMarketsWriteEnabled()) throw { code: "preview-only" };
+          if (!isNewMarketsWriteEnabled()) throw { code: "coming-soon" };
           const ref = fb.doc(fb.collection(fb.db, "faab_market_wagers"));
           const docData = buildMarketDoc(ownerId, season, nowIso, p);
           docData.proofId = proofId;
@@ -385,29 +431,26 @@
 
       return batch.commit().then(function () { return hash; });
     }).then(function (hash) {
+      state.submitting = false;
       if (typeof faabRememberPasscodeHash === "function") faabRememberPasscodeHash(ownerId, hash);
-      const count = state.picks.length;
       state.picks = [];
       state.sheetOpen = false;
       render();
       if (typeof showBettingToast === "function") {
-        showBettingToast("Placed " + count + (count === 1 ? " bet" : " bets") + " (" + fmtNum(stats.totalStake) + " FAAB).");
+        showBettingToast(slipSuccessMessage(submitted));
       }
     }).catch(function (err) {
+      state.submitting = false;
       if (err && err.code === "permission-denied") {
         if (typeof faabForgetPasscodeHash === "function") faabForgetPasscodeHash(ownerId);
-        if (typeof showBettingToast === "function") showBettingToast("Incorrect passcode or bet rejected — not placed.");
-      } else if (err && err.code === "no-passcode") {
-        if (typeof showBettingToast === "function") showBettingToast("Enter your team passcode first.");
-      } else {
-        if (typeof showBettingToast === "function") showBettingToast("Could not place bet slip — check your connection.");
       }
+      if (typeof showBettingToast === "function") showBettingToast(slipErrorMessage(err));
       throw err;
     });
   }
 
   function buildSpreadDoc(ownerId, season, nowIso, p) {
-    const amt = Math.round(Number(p.stake));
+    const amt = isNewMarketsWriteEnabled() ? Math.round(Number(p.stake)) : Number(p.stake);
     return {
       ownerId: ownerId,
       season: season,
@@ -428,6 +471,7 @@
   }
 
   function buildMarketDoc(ownerId, season, nowIso, p) {
+    if (!isNewMarketsWriteEnabled()) throw { code: "coming-soon" };
     const amt = Math.round(Number(p.stake));
     const payout = ENG.calculatePotentialPayout(amt, p.marketType, p.americanOdds);
     const base = {
@@ -515,6 +559,14 @@
       '</button>';
     }
 
+    function marketLine(key, lineText, subText, aria) {
+      if (!isNewMarketsWriteEnabled()) {
+        return '<div class="sb-odds sb-comingsoon" aria-disabled="true" aria-label="' + esc(aria + " — Coming soon") + '">' +
+          '<span class="line">' + esc(lineText) + '</span><small>Coming soon</small></div>';
+      }
+      return oddsBtn(key, lineText, subText, locked, isSel(key), aria);
+    }
+
     const spKeyA = "spread:" + board.week + ":" + a.rosterId + ":" + b.rosterId;
     const spKeyB = "spread:" + board.week + ":" + b.rosterId + ":" + a.rosterId;
     const mlKeyA = "ml:" + board.week + ":" + a.rosterId + ":" + b.rosterId;
@@ -529,8 +581,8 @@
           '<span class="sb-teammeta">' + (a.wins || 0) + '–' + (a.losses || 0) + (a.manager ? ' · ' + esc(a.manager) : '') + '</span></div>' +
         (fin ? '<span class="sb-score' + (pa > pb ? " win" : "") + '">' + pa.toFixed(2) + '</span>' : '') +
         oddsBtn(spKeyA, ENG.formatSpread(m.spread.a), abbrOf(a), locked, isSel(spKeyA), a.team + " spread " + ENG.formatSpread(m.spread.a)) +
-        oddsBtn(mlKeyA, ENG.formatAmericanOdds(m.ml.a), Math.round(m.ml.probA * 100) + "%", locked, isSel(mlKeyA), a.team + " moneyline " + ENG.formatAmericanOdds(m.ml.a)) +
-        oddsBtn(ouKeyO, "O " + m.ou.total.toFixed(1), "1:1", locked, isSel(ouKeyO), "Over " + m.ou.total.toFixed(1)) +
+        marketLine(mlKeyA, ENG.formatAmericanOdds(m.ml.a), Math.round(m.ml.probA * 100) + "%", a.team + " moneyline " + ENG.formatAmericanOdds(m.ml.a)) +
+        marketLine(ouKeyO, "O " + m.ou.total.toFixed(1), "1:1", "Over " + m.ou.total.toFixed(1)) +
       '</div>';
 
     const rowB =
@@ -540,8 +592,8 @@
           '<span class="sb-teammeta">' + (b.wins || 0) + '–' + (b.losses || 0) + (b.manager ? ' · ' + esc(b.manager) : '') + '</span></div>' +
         (fin ? '<span class="sb-score' + (pb > pa ? " win" : "") + '">' + pb.toFixed(2) + '</span>' : '') +
         oddsBtn(spKeyB, ENG.formatSpread(m.spread.b), abbrOf(b), locked, isSel(spKeyB), b.team + " spread " + ENG.formatSpread(m.spread.b)) +
-        oddsBtn(mlKeyB, ENG.formatAmericanOdds(m.ml.b), Math.round(m.ml.probB * 100) + "%", locked, isSel(mlKeyB), b.team + " moneyline " + ENG.formatAmericanOdds(m.ml.b)) +
-        oddsBtn(ouKeyU, "U " + m.ou.total.toFixed(1), "1:1", locked, isSel(ouKeyU), "Under " + m.ou.total.toFixed(1)) +
+        marketLine(mlKeyB, ENG.formatAmericanOdds(m.ml.b), Math.round(m.ml.probB * 100) + "%", b.team + " moneyline " + ENG.formatAmericanOdds(m.ml.b)) +
+        marketLine(ouKeyU, "U " + m.ou.total.toFixed(1), "1:1", "Under " + m.ou.total.toFixed(1)) +
       '</div>';
 
     let resultHtml;
@@ -581,6 +633,9 @@
     const cardsHtml = filtered.map(function (pr) {
       const choicesHtml = pr.choices.map(function (ch) {
         const key = "prop:" + board.week + ":" + pr.propId + ":" + ch.side;
+        if (!newEnabled) {
+          return '<div class="sb-propchoice sb-comingsoon" aria-disabled="true"><span>' + esc(ch.label) + '</span></div>';
+        }
         const selected = !locked && state.picks.some(function (x) { return x.key === key; });
         const won = fin && pr.winningSide === ch.side;
         return '<button type="button" class="sb-propchoice' + (selected ? " selected" : "") + (won ? " won" : "") + '"' +
@@ -608,7 +663,7 @@
     return '<div class="sb-propintro">' +
       '<p>' + (newEnabled
         ? 'League props pay 1:1 and settle automatically from final Sleeper scores.'
-        : 'League props pay 1:1. Preview-only until Firestore rules are deployed — tap a choice to preview payouts in the slip.') + '</p>' +
+        : 'These prop lines are shown for information only.') + '</p>' +
       '<div class="sb-propfilters" role="group" aria-label="Filter league props">' +
         [['all', 'All'], ['league', 'League scoring'], ['winners', 'Matchup winners']].map(function (f) {
           return '<button type="button" data-sb-propfilter="' + f[0] + '" aria-pressed="' + (state.propFilter === f[0] ? "true" : "false") + '">' + f[1] + '</button>';
@@ -630,17 +685,17 @@
           ? 'Showing final scores and spread/O/U/prop results.<div style="margin-top:12px"><button type="button" class="sb-secondary" data-sb-view="live">View open Week ' + (LAST_MATCHUPS ? LAST_MATCHUPS.week : 17) + '</button></div>'
           : 'Betting locked at kickoff. Open bets settle once Sleeper posts final scores.') + '</div>';
     } else if (!state.picks.length) {
-      body = '<div class="sb-empty"><b>Your bet slip is empty</b>Tap any Spread, ML, O/U, or League Prop button to build your slip.</div>';
+      body = '<div class="sb-empty"><b>Your bet slip is empty</b>' + (newEnabled ? 'Tap any Spread, ML, O/U, or League Prop button to build your slip.' : 'Tap any Spread button to build your slip.') + '</div>';
     } else {
       body = state.picks.map(function (p, i) {
-        const ret = ENG.calculatePotentialPayout(p.stake, p.marketType, p.americanOdds);
+        const ret = !newEnabled && p.marketType === "spread" ? Number(p.stake || 0) * 2 : ENG.calculatePotentialPayout(p.stake, p.marketType, p.americanOdds);
         const tag = p.marketType === "spread" ? "Spread · 1:1"
           : p.marketType === "ml" ? "Moneyline · " + ENG.formatAmericanOdds(p.americanOdds)
           : p.marketType === "ou" ? "Over/Under · 1:1"
           : "League Prop · 1:1";
         return '<div class="sb-pick">' +
           '<div class="sb-picktop"><div>' +
-            '<div class="sb-picktype">' + esc(tag) + (p.marketType !== "spread" && !newEnabled ? ' · <span style="color:var(--sb-gold)">Preview only</span>' : '') + '</div>' +
+            '<div class="sb-picktype">' + esc(tag) + (p.marketType !== "spread" && !newEnabled ? ' · <span style="color:var(--sb-gold)">Coming soon</span>' : '') + '</div>' +
             '<b>' + esc(p.title) + '</b>' +
             '<div class="opp">' + esc(p.detail) + '</div>' +
           '</div>' +
@@ -649,7 +704,7 @@
             '<label for="sbStake-' + i + '" style="font-size:12.5px;color:var(--sb-slate)">Stake (FAAB)</label>' +
             '<div class="sb-stepper">' +
               '<button type="button" data-sb-step="-5" data-sb-idx="' + i + '" aria-label="Decrease stake by 5"' + (Number(p.stake) <= 1 ? " disabled" : "") + '>−</button>' +
-              '<input id="sbStake-' + i + '" data-sb-stake="' + i + '" type="number" inputmode="numeric" min="1" step="1" value="' + esc(p.stake) + '">' +
+              '<input id="sbStake-' + i + '" data-sb-stake="' + i + '" type="number" inputmode="' + (!newEnabled && p.marketType === "spread" ? 'decimal" min="0" step="any' : 'numeric" min="1" step="1') + '" value="' + esc(p.stake) + '">' +
               '<button type="button" data-sb-step="5" data-sb-idx="' + i + '" aria-label="Increase stake by 5">+</button>' +
             '</div>' +
           '</div>' +
@@ -669,16 +724,16 @@
       '</div>';
 
       if (s.hasPreviewOnly) {
-        body += '<div class="sb-warn"><strong>Coming soon · preview only:</strong> Moneyline, Over/Under, and League Prop writes are turned off on this preview until the Firestore rules update is deployed. Remove non-spread picks to place live spread bets.</div>';
+        body += '<div class="sb-warn"><strong>Coming soon:</strong> Moneyline, over/under and prop bets are coming soon. Remove non-spread picks to place spread bets.</div>';
       }
       if (s.invalid) {
-        body += '<div class="sb-err" role="alert">Enter a whole number of at least 1 FAAB for each pick.</div>';
+        body += '<div class="sb-err" role="alert">' + (newEnabled ? 'Enter a whole number of at least 1 FAAB for each pick.' : 'Enter a bet amount first.') + '</div>';
       } else if (s.over) {
         body += '<div class="sb-err" role="alert">This slip exceeds your available FAAB by ' + fmtNum(s.totalStake - s.avail) + '.</div>';
       }
 
       body += '<button type="button" class="sb-primary" data-sb-action="confirm"' + (s.canSubmit ? "" : " disabled") + '>' +
-        (s.hasPreviewOnly ? "Preview only (rules pending)" : "Confirm " + fmtNum(s.totalStake) + " FAAB " + (state.picks.length === 1 ? "bet" : "bets")) +
+        (s.hasPreviewOnly ? "Coming soon" : "Confirm " + fmtNum(s.totalStake) + " FAAB " + (state.picks.length === 1 ? "bet" : "bets")) +
       '</button>';
       if (state.picks.length > 1) {
         body += '<div class="sb-slipfoot">Each pick is an individual bet submitted atomically.</div>';
@@ -699,7 +754,7 @@
         '<div class="sb-balance"><b>' + fmtNum(s.avail) + '</b><small>Available FAAB</small></div>' +
       '</div>' +
       body +
-      '<div class="sb-slipfoot">' + lockSvg() + (newEnabled ? "Emulator test mode · all markets active" : "Live sync · spreads active, new markets preview-only") + '</div>';
+      '<div class="sb-slipfoot">' + lockSvg() + (newEnabled ? "Emulator test mode · all markets active" : "Live sync · spreads active, new markets coming soon") + '</div>';
   }
 
   function renderWagerRow(w, showBettor) {
@@ -893,7 +948,7 @@
           '<div class="sb-hero-main">' +
             '<div class="sb-eyebrow">The NUT FFL · Shared FAAB Sportsbook</div>' +
             '<h2>FAAB Sportsbook</h2>' +
-            '<p>Spreads, fair Moneylines, Over/Unders, and weekly League Props in one place.</p>' +
+            '<p>' + (newEnabled ? 'Spreads, fair Moneylines, Over/Unders, and weekly League Props in one place.' : 'Place spread bets and follow upcoming markets in one place.') + '</p>' +
           '</div>' +
           renderIdentityHtml("sbIdentityDesktop", "desktop") +
         '</section>' +
@@ -906,14 +961,14 @@
                 '<div class="sb-boardstatus">' +
                   '<span class="sb-status">' + (board.isFinal ? lockSvg() : clockSvg()) + esc(countdownLabel(board.week, board.isFinal)) + '</span>' +
                   '<span class="sb-dot">·</span><span>' + (board.isFinal ? "Week " + board.week + " Final" : esc(lockText)) + '</span>' +
-                  '<span class="sb-dot">·</span><span>Spread/O/U/Props 1:1 · ML fair odds</span>' +
+                  '<span class="sb-dot">·</span><span>' + (newEnabled ? 'Spread/O/U/Props 1:1 · ML fair odds' : 'Spread 1:1') + '</span>' +
                 '</div>' +
               '</div>' +
 
               '<div class="sb-tabs sb-market-tabs" role="tablist" aria-label="Sportsbook markets">' +
                 '<button type="button" role="tab" data-sb-tab="lines" aria-selected="' + (state.tab === "lines" ? "true" : "false") + '">Game Lines <span>' + board.pairs.length + '</span></button>' +
                 '<button type="button" role="tab" data-sb-tab="props" aria-selected="' + (state.tab === "props" ? "true" : "false") + '">League Props ' +
-                  (newEnabled ? '<span class="sb-pill emu">Active</span>' : '<span class="sb-pill">Preview</span>') +
+                  (newEnabled ? '<span class="sb-pill emu">Active</span>' : '<span class="sb-pill">Coming soon</span>') +
                   ' <span>' + propsCount + '</span></button>' +
               '</div>' +
 
@@ -925,6 +980,7 @@
                 '<button type="button" class="sb-infolink" data-sb-action="info">' + infoSvg() + 'In-league FAAB only</button>' +
               '</div>' +
 
+              (newEnabled ? '' : '<p class="sb-comingsoon-note">Moneyline, over/under and prop bets are coming soon. Greyed-out lines are informational only; spread bets are open.</p>') +
               '<div class="sb-marketpanel">' +
                 (state.tab === "lines"
                   ? '<div class="sb-games">' + board.pairs.map(function (p) { return renderGameCard(board, p); }).join("") + '</div>'
@@ -970,6 +1026,7 @@
 
   // ---------- PICK SELECTION ----------
   function togglePick(key) {
+    if (String(key).split(":")[0] !== "spread" && !isNewMarketsWriteEnabled()) return;
     const board = currentBoardData();
     if (!board || board.isFinal) return;
     if (typeof isWeekLocked === "function" && isWeekLocked(board.week)) return;
@@ -1089,6 +1146,35 @@
   function openConfirmDialog() {
     const s = slipStats();
     if (!s.canSubmit) return;
+
+    // Production spread bets share the live validation and confirmation dialog.
+    if (!isNewMarketsWriteEnabled()) {
+      const board = currentBoardData();
+      const available = getAvailableFaab(s.ownerId);
+      if (!(s.totalStake > 0)) { showBettingToast("Enter a bet amount first."); return; }
+      if (s.totalStake > available) { showBettingToast("That's more than your available FAAB (" + available + ")."); return; }
+      if (isWeekLocked(board.week)) { showBettingToast("Betting for this matchup has closed."); render(); return; }
+      if (FAAB_FIREBASE_ENABLED && !FAAB_MEMBERS[s.ownerId]) {
+        showBettingToast("This team hasn't been set up for betting yet — ask your commissioner.");
+        return;
+      }
+      if (state.picks.length === 1 && typeof showBettingConfirm === "function") {
+        const pick = state.picks[0];
+        showBettingConfirm({
+          ownerId: s.ownerId, week: pick.week,
+          pickRosterId: pick.pickRosterId, pickTeamName: pick.pickTeamName,
+          oppRosterId: pick.oppRosterId, oppTeamName: pick.oppTeamName,
+          spread: pick.spread, amount: Number(pick.stake),
+          onPlaced: function () {
+            state.picks = state.picks.filter(function (p) { return p !== pick; });
+            state.sheetOpen = false;
+            render();
+          }
+        });
+        return;
+      }
+    }
+
     const activeTeam = getTeamByOwner(s.ownerId);
     const needsPasscode = !!(typeof FAAB_FIREBASE_ENABLED !== "undefined" && FAAB_FIREBASE_ENABLED &&
       typeof faabCachedPasscodeHash === "function" && !faabCachedPasscodeHash(s.ownerId));
@@ -1105,7 +1191,7 @@
       : '';
 
     showDialog(
-      "Confirm " + (state.picks.length === 1 ? "bet" : state.picks.length + " bets"),
+      !isNewMarketsWriteEnabled() ? "Confirm wager" : "Confirm " + (state.picks.length === 1 ? "bet" : state.picks.length + " bets"),
       '<p>Betting as <strong>' + esc(activeTeam ? activeTeam.team : "") + '</strong>. Losing bets permanently deduct FAAB from your waiver budget.</p>' +
         summary + passcodeField + '<div id="sbDialogErr" class="sb-err"></div>',
       '<div class="sb-dialogactions">' +
@@ -1187,7 +1273,11 @@
         }).catch(function (err) {
           btn.disabled = false;
           const errEl = document.getElementById("sbDialogErr");
-          if (errEl) errEl.textContent = (err && err.code === "no-passcode") ? "Please enter your team passcode." : "Incorrect passcode or write rejected.";
+          if (errEl) errEl.textContent = slipErrorMessage(err);
+          if (!isNewMarketsWriteEnabled()) {
+            const d = document.getElementById("sbDialog");
+            if (d && d.open) d.close();
+          }
         });
         break;
       }

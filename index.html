@@ -7083,7 +7083,9 @@ window.addEventListener("popstate", function(e){
   if(state.team) showTeamDetail(state.team);
 });
 
-if(!["#power", "#power/lines", "#power-rankings", "#constitution", "#ledger", "#trades", "#faab", "#betting", "#props", "#bonus", "#sportsbook"].includes(window.location.hash)){
+if(new URLSearchParams(window.location.search).get("page") === "props"){
+  safeHistoryReplace({section: "props"}, location.pathname + location.search + "#props");
+} else if(!["#power", "#power/lines", "#power-rankings", "#constitution", "#ledger", "#trades", "#faab", "#betting", "#props", "#bonus", "#sportsbook"].includes(window.location.hash)){
   safeHistoryReplace({section: "home"}, "#home");
 }
 
@@ -8356,6 +8358,7 @@ function executeWager(ctx){
     FAAB_WAGERS.push(wager);
     faabSaveLocalBook();
     showBettingToast("Bet placed: " + ctx.amount + " FAAB on " + ctx.pickTeamName + " " + formatSpread(ctx.spread) + ".");
+    if(typeof ctx.onPlaced === "function") ctx.onPlaced();
     renderBettingPanel();
     return;
   }
@@ -8371,6 +8374,7 @@ function executeWager(ctx){
   }).then(function(hash){
     faabRememberPasscodeHash(ctx.ownerId, hash);
     showBettingToast("Bet placed: " + ctx.amount + " FAAB on " + ctx.pickTeamName + " " + formatSpread(ctx.spread) + ".");
+    if(typeof ctx.onPlaced === "function") ctx.onPlaced();
     renderBettingPanel();
   }).catch(function(err){
     if(err && err.code === "permission-denied"){

@@ -2,7 +2,8 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { doc, setDoc, updateDoc, deleteDoc, writeBatch } from "firebase/firestore";
-const rules = fs.readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
+// Tests the archived draft market rules only (NOT DEPLOYED – failed QA PR8-1..4).
+const rules = fs.readFileSync(new URL("../firestore.rules.draft-markets", import.meta.url), "utf8");
 const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const OWNER_A = "owner_bills", OWNER_B = "owner_nando";
 const PASS_A = hash("secretA"), PASS_B = hash("secretB");

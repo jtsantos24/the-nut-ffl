@@ -20,36 +20,6 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/faab_write_proofs/$(proofId)).data.passcodeHash == secretHash(ownerId);
     }
 
-    // Checks stake against faab_balances/{ownerId}.available when present, else league cap 4000.
-    function withinBalance(ownerId, amount) {
-      return amount is int && amount > 0 && amount <= 4000
-        && (!exists(/databases/$(database)/documents/faab_balances/$(ownerId))
-            || amount <= get(/databases/$(database)/documents/faab_balances/$(ownerId)).data.available);
-    }
-
-    function validMarketWagerFields(d) {
-      return (d.marketType == 'ml'
-              && d.keys().hasAll(['pickRosterId','oppRosterId','americanOdds'])
-              && d.pickRosterId is int && d.oppRosterId is int
-              && d.pickRosterId != d.oppRosterId
-              && d.americanOdds is int
-              && (d.americanOdds <= -100 || d.americanOdds >= 100))
-          || (d.marketType == 'ou'
-              && d.keys().hasAll(['rosterA','rosterB','totalLine'])
-              && d.rosterA is int && d.rosterB is int
-              && d.rosterA != d.rosterB
-              && d.totalLine is number && d.totalLine > 0 && d.totalLine <= 1000
-              && d.side in ['over', 'under']
-              && d.potentialPayout == d.amount * 2)
-          || (d.marketType == 'prop'
-              && d.keys().hasAll(['propId','propKind','propQuestion'])
-              && d.propId is string && d.propId.size() > 0 && d.propId.size() <= 64
-              && d.propKind in ['winner', 'hi', 'lo', 'avg', 'blow']
-              && d.propQuestion is string && d.propQuestion.size() > 0 && d.propQuestion.size() <= 200
-              && d.side in ['a', 'b', 'over', 'under', 'yes', 'no']
-              && d.potentialPayout == d.amount * 2);
-    }
-
     match /faab_members/{ownerId} {
       allow read: if true;
       allow create: if !exists(/databases/$(database)/documents/faab_members/$(ownerId))
@@ -76,11 +46,6 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    match /faab_balances/{ownerId} {
-      allow read: if true;
-      allow write: if false;
-    }
-
     match /faab_line_overrides/{key} {
       allow read: if true;
       allow write: if request.resource.data.value is number; // unchanged; tighten later
@@ -102,33 +67,6 @@ service cloud.firestore {
                     && resource.data.status == 'pending'
                     && (request.resource.data.status == 'won' || request.resource.data.status == 'lost'
                         || request.resource.data.status == 'push');
-      allow delete: if false;
-    }
-
-    match /faab_market_wagers/{wagerId} {
-      allow read: if true;
-      allow create: if request.resource.data.keys().hasAll(
-                        ['ownerId','season','week','marketType','pickLabel','side',
-                         'amount','potentialPayout','lockTimeMs','status','placedAt','proofId'])
-                    && !('passcodeHash' in request.resource.data)
-                    && request.resource.data.season is string
-                    && request.resource.data.week is int
-                    && request.resource.data.week >= 1 && request.resource.data.week <= 18
-                    && request.resource.data.marketType in ['ml', 'ou', 'prop']
-                    && request.resource.data.pickLabel is string
-                    && request.resource.data.pickLabel.size() > 0 && request.resource.data.pickLabel.size() <= 140
-                    && request.resource.data.status == 'pending'
-                    && withinBalance(request.resource.data.ownerId, request.resource.data.amount)
-                    && request.resource.data.potentialPayout is number
-                    && request.resource.data.potentialPayout > request.resource.data.amount
-                    && request.resource.data.lockTimeMs is int
-                    && request.time.toMillis() < request.resource.data.lockTimeMs
-                    && validMarketWagerFields(request.resource.data)
-                    && proven(request.resource.data.ownerId, request.resource.data.proofId);
-      allow update: if request.resource.data.diff(resource.data).affectedKeys()
-                       .hasOnly(['status','settledAt','finalPickScore','finalOppScore','finalMetric','resultSummary'])
-                    && resource.data.status == 'pending'
-                    && request.resource.data.status in ['won', 'lost', 'push'];
       allow delete: if false;
     }
 

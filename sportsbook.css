@@ -932,3 +932,32 @@ button.sb-slipbar {
   border: 1px solid rgba(148, 163, 184, 0.28) !important;
   box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.55) !important;
 }
+
+/* Unavailable markets: informational, greyed out, and not interactive */
+.sb-comingsoon-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 10px;
+  color: #c2cbd8;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.sb-root div.sb-odds.sb-comingsoon,
+.sb-root div.sb-propchoice.sb-comingsoon {
+  box-sizing: border-box;
+  background: transparent !important;
+  border: 1px dashed #465266 !important;
+  color: #97a3b5 !important;
+  cursor: default;
+  user-select: none;
+  text-align: center;
+}
+.sb-root .sb-comingsoon small {
+  color: #97a3b5;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .sb-root .sb-comingsoon small { font-size: 8.5px; letter-spacing: -0.02em; }
+}
