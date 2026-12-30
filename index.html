@@ -487,6 +487,12 @@
     grid-column:1 / -1; display:flex; align-items:center; justify-content:center; gap:4px;
     font-size:clamp(7px, 9cqw, 15px); margin-top:0; text-align:center;
   }
+  .keydates-overlay .cd-draft-tbd{
+    grid-column:1 / -1; align-self:center; justify-self:center;
+    padding:.35em .8em; border-radius:6px; background:rgba(5,16,32,.94);
+    color:#f4f1e8; font-family:'Teko', sans-serif; font-size:clamp(11px, 10cqw, 24px);
+    line-height:1.2; text-align:center; white-space:nowrap;
+  }
   /* ---- Mobile variant: keydates-banner-mobile.webp (1024x1536) stacks the same 4 panels
      vertically instead of side-by-side, so each column becomes a full-width row and its own
      box band sits at a different top% down the tall image -- swapped in below 640px via the
@@ -2476,11 +2482,11 @@
       <h2 class="panel-title sr-only">Key Dates &amp; League Info</h2>
       <div class="keydates-media">
         <picture>
-          <source media="(max-width:640px)" srcset="keydates-banner-mobile.webp">
-          <img class="keydates-header-img" src="keydates-banner.webp" alt="Key Dates &amp; League Info &mdash; Draft Day May 2, 2027, Trade Deadline Week 13, Rivalry Week Weeks 5 &amp; 10, Playoffs Begin Week 15">
+          <source media="(max-width:640px)" srcset="keydates-banner-mobile.webp?v=draft-tbd">
+          <img class="keydates-header-img" src="keydates-banner.webp?v=draft-tbd" alt="Key Dates &amp; League Info &mdash; Draft date TBD, Trade Deadline Week 13, Rivalry Week Weeks 5 &amp; 10, Playoffs Begin Week 15">
         </picture>
         <div class="keydates-overlay">
-          <div class="keydates-col keydates-col-draft"><div class="keydate-countdown" id="cd-draftDay"></div></div>
+          <div class="keydates-col keydates-col-draft"><div class="keydate-countdown" id="cd-draftDay"><div class="cd-draft-tbd">Draft date TBD</div></div></div>
           <div class="keydates-col keydates-col-trade"><div class="keydate-countdown" id="cd-tradeDeadline"></div></div>
           <div class="keydates-col keydates-col-rivalry"><div class="keydate-countdown" id="cd-rivalryWeek"></div></div>
           <div class="keydates-col keydates-col-playoffs"><div class="keydate-countdown" id="cd-playoffsBegin"></div></div>
@@ -10238,11 +10244,6 @@ const NFL_2026_KICKOFFS = {
   week15: new Date("2026-12-17T20:15:00-05:00")
 };
 
-// 2027 rookie/startup draft day -- Sunday, May 2, 2027, noon ET (EDT is in effect by May).
-// Update this alongside the Constitution's "Draft date/time" line if the commissioner
-// locks in a different start time.
-const DRAFT_DAY_2027 = new Date("2027-05-02T12:00:00-04:00");
-
 function pickRivalryCountdownTarget(){
   const now = new Date();
   if(now < NFL_2026_KICKOFFS.week5) return {date: NFL_2026_KICKOFFS.week5, label: "Week 5"};
@@ -10252,7 +10253,6 @@ function pickRivalryCountdownTarget(){
 
 function keyDateCountdownConfigs(){
   return [
-    {id: "cd-draftDay", date: DRAFT_DAY_2027, doneText: "Draft Day is here! 🏈"},
     {id: "cd-tradeDeadline", date: NFL_2026_KICKOFFS.week13, doneText: "Deadline has passed"},
     {id: "cd-rivalryWeek", target: pickRivalryCountdownTarget, doneText: "Rivalry Week has wrapped"},
     {id: "cd-playoffsBegin", date: NFL_2026_KICKOFFS.week15, doneText: "Playoffs are underway"}
