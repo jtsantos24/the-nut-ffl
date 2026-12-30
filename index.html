@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="redesign.css">
 <link rel="stylesheet" href="power.css">
 <link rel="stylesheet" href="sportsbook.css">
+<link rel="stylesheet" href="bonus.css">
 <style>
 
   :root{
@@ -2649,16 +2650,7 @@
     </div>
   </div>
 
-  <div class="section" id="section-bonus">
-    <div class="panel">
-      <h2 class="panel-title">Weekly Bonus Games</h2>
-      <p class="panel-sub">A different $25 side prize every week &mdash; separate from the weekly high-scorer pot. Winners are calculated automatically from each week's real matchup data as soon as it's scored.</p>
-      <div id="bonusLeaderboard"></div>
-    </div>
-    <div class="panel">
-      <div id="bonusList"></div>
-    </div>
-  </div>
+  <div class="section" id="section-bonus"></div>
 
   <div class="section" id="section-betting">
     <div class="panel betting-panel" id="bettingPanel" style="display:none;">
@@ -3565,54 +3557,8 @@ function computeBonusResults(){
 }
 
 function renderBonusGames(){
-  const list = document.getElementById("bonusList");
-  list.innerHTML = BONUS_GAMES.map(function(b){
-    const result = BONUS_RESULTS ? BONUS_RESULTS[b.week] : null;
-    let winnerHtml;
-    if(!ALL_PLAYERS || !Array.isArray(RIVALRY_HISTORY)){
-      winnerHtml = '<span class="bonus-pending">Loading&hellip;</span>';
-    } else if(result){
-      const t = TEAMS.find(function(x){ return x.rosterId === result.rosterId; });
-      winnerHtml = '<div class="bonus-winner"><img src="' + (t?t.avatar:''||'') + '" alt="" onerror="this.style.visibility=\'hidden\'"/>' +
-        '<div><div class="bonus-winner-name">' + (t?t.team:'Unknown') + '</div><div class="bonus-winner-detail">' + result.detail + '</div></div></div>';
-    } else {
-      winnerHtml = '<span class="bonus-pending">Pending Week ' + b.week + '</span>';
-    }
-    return '<div class="bonus-row">' +
-      '<div class="bonus-week">Wk ' + b.week + '</div>' +
-      '<div class="bonus-body">' +
-        '<div class="bonus-name">' + b.name + '</div>' +
-        '<div class="bonus-desc">' + b.desc + '</div>' +
-      '</div>' +
-      winnerHtml +
-      '<div class="bonus-prize">$25</div>' +
-    '</div>';
-  }).join("");
-
-  renderBonusLeaderboard();
-}
-
-function renderBonusLeaderboard(){
-  const el = document.getElementById("bonusLeaderboard");
-  if(!BONUS_RESULTS){
-    el.innerHTML = '<div class="bonus-empty">Calculating results from this season\u2019s matchup data&hellip;</div>';
-    return;
-  }
-  const totals = {};
-  Object.values(BONUS_RESULTS).forEach(function(r){
-    if(!r) return;
-    const t = TEAMS.find(function(x){ return x.rosterId === r.rosterId; });
-    const name = t ? t.team : "Unknown";
-    totals[name] = (totals[name] || 0) + 25;
-  });
-  const rows = Object.entries(totals).sort(function(a,b){ return b[1] - a[1]; });
-  if(rows.length === 0){
-    el.innerHTML = '<div class="bonus-empty">No bonus games decided yet &mdash; check back after Week 1.</div>';
-    return;
-  }
-  el.innerHTML = rows.map(function(r){
-    return '<div class="bonus-leaderboard-row"><div class="blb-name">' + r[0] + '</div><div class="blb-amount">$' + r[1] + '</div></div>';
-  }).join("");
+  if(window.NutBonus) return window.NutBonus.update();
+  return false;
 }
 
 // Fallback matchups: the real Week 1 schedule, used if the live fetch is ever blocked
@@ -5314,7 +5260,8 @@ function computeBonusTotalsAllTeams(){
   if(!BONUS_RESULTS) return totals;
   Object.values(BONUS_RESULTS).forEach(function(r){
     if(!r) return;
-    totals[r.rosterId] = (totals[r.rosterId] || 0) + 25;
+    const ids = Array.isArray(r.rosterIds) && r.rosterIds.length > 1 ? r.rosterIds : [r.rosterId];
+    ids.forEach(function(id){ totals[id] = (totals[id] || 0) + 25 / ids.length; });
   });
   return totals;
 }
@@ -6238,6 +6185,7 @@ function loadRivalryHistory(){
   });
   Promise.all(requests).then(function(results){
     RIVALRY_HISTORY = results;
+    window.nutBonusLoadedAt = new Date();
     renderRivalry();
     buildAndRenderRecords(results);
     renderSchedule(results);
@@ -6245,6 +6193,7 @@ function loadRivalryHistory(){
     if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive, LAST_MATCHUPS.statusNote);
   }).catch(function(){
     RIVALRY_HISTORY = "error";
+    renderBonusGames();
     renderRivalry();
     document.getElementById("recordsStatus").textContent = "Records unavailable right now (live fetch was blocked by the browser).";
     document.getElementById("powerStatus").textContent = "Power rankings unavailable right now (live fetch was blocked by the browser).";
@@ -7309,6 +7258,7 @@ function maybeComputePowerRankings(){
   ]).then(function(res){
     ALL_PLAYERS = res[0];
     TRADED_PICKS = res[1] || [];
+    if(!ALL_PLAYERS){ window.nutBonusLoadFailed = true; renderBonusGames(); }
     computePowerRankings();
     computeBonusResults();
     GOTW_SEASON_HISTORY = computeGotwSeasonHistory();
@@ -10617,6 +10567,7 @@ startKeyDateCountdowns();
 <script src="power.js"></script>
 <script src="sportsbook-engine.js"></script>
 <script src="sportsbook.js"></script>
+<script src="bonus.js"></script>
 <script src="redesign.js"></script>
 </body>
 </html>
