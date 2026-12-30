@@ -16,7 +16,13 @@
     faab:         { label: "My Team / FAAB Betting",        tab: "betting" },
     records:      { label: "History / Record Book",         tab: "more" },
     awards:       { label: "History / Awards",              tab: "more" },
-    timeline:     { label: "History / Timeline",            tab: "more" }
+    timeline:     { label: "History / Timeline",            tab: "more" },
+    props:        { label: "Season / Props",                tab: "season" },
+    players:      { label: "Moves / Players",               tab: "more" },
+    lineup:       { label: "My Team / Lineup",              tab: "team" },
+    waivers:      { label: "My Team / Waivers",             tab: "team" },
+    trades:       { label: "My Team / Trades",              tab: "team" },
+    globalrank:   { label: "History / Global Rank",         tab: "more" }
   };
 
   // Map every legacy section name to { page, subtab }
@@ -382,6 +388,7 @@
     panels.forEach(p => {
       p.style.display = (p.dataset.sub === chosen) ? "block" : "none";
     });
+    window.dispatchEvent(new CustomEvent("ds-page-changed", { detail: { page: pageKey, sub: chosen } }));
   }
 
   function closeDrawer() {
@@ -428,8 +435,10 @@
       } catch (_) {}
     }
 
+    // Notify extended records & pages engine
+    window.dispatchEvent(new CustomEvent("ds-page-changed", { detail: { page: pageKey, sub: subKey } }));
     // Trigger page-specific live loads
-    if (pageKey === "transactions" && !txCache && !txLoading) {
+    if (pageKey === "transactions" && !window.NutPages && !txCache && !txLoading) {
       loadTransactionsFeed();
     }
     if (pageKey === "standings" || pageKey === "awards" || pageKey === "home" || pageKey === "franchise") {
@@ -1109,7 +1118,7 @@
   // =========================================================================
   // RENDER: AWARDS (Auto-Calculated + Past Champions)
   // =========================================================================
-  function renderAwardsPage() {
+  function renderAwardsPage() { if (window.NutPages) return;
     const mount = document.getElementById("dsAwardsMount");
     if (!mount) return;
     const { rows, topSingleWeek, biggestBlowout } = computeAdvancedMetrics();
@@ -1461,7 +1470,7 @@
   // =========================================================================
   // RENDER: TIMELINE (4-Column Season Cards + 4 KPIs, Matches Mockup Page 12)
   // =========================================================================
-  function renderTimelinePage() {
+  function renderTimelinePage() { if (window.NutPages) return;
     const mount = document.getElementById("dsTimelineMount");
     if (!mount) return;
     const history = (typeof FALLBACK_HISTORY !== "undefined" && Array.isArray(FALLBACK_HISTORY)) ? FALLBACK_HISTORY : [];
@@ -1552,7 +1561,7 @@
   // =========================================================================
   // RENDER: RECORD BOOK HERO OVERVIEW (6 Chapters, Matches Mockup Page 10)
   // =========================================================================
-  function renderRecordsOverview() {
+  function renderRecordsOverview() { if (window.NutRecords) return;
     const mount = document.getElementById("dsRecordsOverview");
     if (!mount) return;
     const { rows, topSingleWeek } = computeAdvancedMetrics();

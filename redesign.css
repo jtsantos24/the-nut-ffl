@@ -2075,3 +2075,119 @@ body > .hero {
     padding: 12px 10px !important;
   }
 }
+
+/* ==========================================================================
+   159-RECORD BOOK, AWARDS GALLERY, TIMELINE & EXTENDED PAGES
+   ========================================================================== */
+.ds-rb-cover-grid { display: grid; grid-template-columns: 180px 1fr; gap: 20px; align-items: center; }
+.ds-rb-cover-art img { width: 100%; border-radius: 12px; border: 1px solid var(--ds-line); display: block; }
+.ds-rb-cover-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.ds-rb-search { flex: 1; min-width: 220px; min-height: 44px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--ds-line); background: rgba(15,23,42,0.85); color: #fff; font-size: 14px; }
+.ds-rb-search:focus { outline: 2px solid var(--ds-emerald); border-color: var(--ds-emerald); }
+.ds-rb-ch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; margin-top: 16px; }
+.ds-rb-ch-card { text-align: left; background: var(--ds-card); border: 1px solid var(--ds-line); border-radius: 14px; padding: 18px; color: #fff; cursor: pointer; transition: border-color .15s, transform .15s; min-height: 44px; }
+.ds-rb-ch-card:hover { border-color: var(--ds-emerald); transform: translateY(-2px); }
+.ds-rb-ch-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ds-rb-ch-card h3 { margin: 0 0 6px; font-size: 20px; color: #fff; }
+.ds-rb-ch-card p { margin: 0 0 10px; font-size: 13px; color: var(--ds-slate); }
+.ds-rb-ch-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.ds-rb-ch-tags span { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(148,163,184,0.12); color: var(--ds-slate); }
+.ds-rb-search-list { display: flex; flex-direction: column; gap: 8px; }
+.ds-rb-search-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--ds-line); background: rgba(15,23,42,0.55); color: #fff; text-align: left; cursor: pointer; }
+.ds-rb-search-item:hover { border-color: var(--ds-emerald); }
+.ds-rb-search-item small { display: block; color: var(--ds-slate); font-size: 12px; }
+
+.ds-rb-navstrip { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.ds-rb-chtabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.ds-rb-chtab { min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--ds-line); background: rgba(15,23,42,0.7); color: var(--ds-slate); font-weight: 600; font-size: 13px; cursor: pointer; }
+.ds-rb-chtab.active, .ds-rb-chtab:hover { background: rgba(16,185,129,0.16); border-color: var(--ds-emerald); color: #fff; }
+
+.ds-rb-filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-top: 10px; }
+.ds-rb-f { display: flex; flex-direction: column; gap: 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ds-slate); }
+.ds-rb-f select, .ds-select { min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--ds-line); background: rgba(15,23,42,0.9); color: #fff; font-size: 13px; }
+.ds-rb-sg { margin-bottom: 20px; }
+.ds-rb-sg-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--ds-line); }
+.ds-rb-sg-head h4 { margin: 0; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--ds-gold); }
+.ds-rb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.ds-rb-card { text-align: left; background: var(--ds-card); border: 1px solid var(--ds-line); border-radius: 12px; padding: 14px; color: #fff; cursor: pointer; min-height: 44px; transition: border-color .15s; }
+.ds-rb-card:hover { border-color: var(--ds-emerald); }
+.ds-rb-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.ds-rb-card-name { font-size: 13px; font-weight: 700; color: var(--ds-slate); }
+.ds-rb-card-val { font-size: 24px; font-weight: 800; color: #fff; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+.ds-rb-card-holder { font-size: 12px; color: var(--ds-emerald); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-rb-raw-banner { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px; border-radius: 12px; border: 1px dashed rgba(245,158,11,0.45); background: rgba(245,158,11,0.06); }
+.ds-rb-raw-banner p { margin: 4px 0 0; font-size: 13px; color: var(--ds-slate); }
+
+.ds-rb-crumbbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; color: var(--ds-slate); }
+.ds-rb-detail-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.ds-rb-about { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: rgba(15,23,42,0.7); border: 1px solid var(--ds-line); color: var(--ds-slate); font-size: 13px; }
+.ds-rb-headline { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 16px 0 12px; padding: 16px; border-radius: 12px; background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(245,158,11,0.08)); border: 1px solid rgba(16,185,129,0.3); }
+.ds-rb-hl-val { font-size: 36px; font-weight: 800; color: var(--ds-emerald); font-variant-numeric: tabular-nums; }
+.ds-rb-hl-holder { font-size: 18px; font-weight: 700; color: #fff; }
+.ds-rb-hl-sub { font-size: 13px; color: var(--ds-slate); margin-top: 2px; }
+.ds-rb-measures { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; color: var(--ds-slate); }
+.ds-rb-mbtn { min-height: 44px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--ds-line); background: rgba(15,23,42,0.7); color: var(--ds-slate); font-weight: 600; cursor: pointer; }
+.ds-rb-mbtn.active { background: var(--ds-emerald); color: #052e16; border-color: var(--ds-emerald); }
+.ds-rb-lb { display: flex; flex-direction: column; gap: 6px; }
+.ds-rb-row { border: 1px solid var(--ds-line); border-radius: 10px; background: rgba(15,23,42,0.45); padding: 10px 14px; cursor: pointer; }
+.ds-rb-row.highlight { border-color: var(--ds-emerald); background: rgba(16,185,129,0.1); }
+.ds-rb-row-main { display: flex; align-items: center; gap: 12px; }
+.ds-rb-rank { font-weight: 800; color: var(--ds-gold); min-width: 28px; font-variant-numeric: tabular-nums; }
+.ds-rb-holder { flex: 1; min-width: 0; }
+.ds-rb-holder b { display: block; color: #fff; font-size: 14px; }
+.ds-rb-holder small { display: block; color: var(--ds-slate); font-size: 12px; }
+.ds-rb-val { font-weight: 800; font-size: 16px; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ds-rb-row-exp { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--ds-line); font-size: 12px; color: var(--ds-slate); }
+.ds-rb-pager { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+
+/* Awards Gallery & 10-Trophy Recap */
+.ds-aw-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+.ds-aw-champ { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+.ds-aw-trophy { width: 64px; height: 64px; object-fit: contain; border-radius: 10px; background: rgba(15,23,42,0.7); padding: 6px; border: 1px solid var(--ds-line); flex-shrink: 0; }
+.ds-aw-plaques { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.ds-aw-plaque, .ds-aw-tcard { background: rgba(15,23,42,0.6); border: 1px solid var(--ds-line); border-radius: 10px; padding: 10px 12px; }
+.ds-aw-plaque span, .ds-aw-tcard span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ds-gold); }
+.ds-aw-plaque b, .ds-aw-tcard b { display: block; color: #fff; font-size: 14px; margin: 2px 0; }
+.ds-aw-plaque small, .ds-aw-tcard small { display: block; color: var(--ds-slate); font-size: 11px; }
+.ds-aw-trophy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+
+/* Timeline */
+.ds-tl-list { display: flex; flex-direction: column; gap: 14px; }
+.ds-tl-events { display: flex; flex-direction: column; gap: 10px; }
+.ds-tl-ev { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: rgba(15,23,42,0.55); border: 1px solid var(--ds-line); }
+.ds-tl-ico { font-size: 18px; line-height: 1.2; }
+.ds-tl-ev-title { color: #fff; font-size: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ds-tl-ev-sub { color: var(--ds-slate); font-size: 12px; margin-top: 2px; }
+
+/* Shared helpers for Props, Players, Lineup, Waivers, Trades, Transactions */
+.ds-kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.ds-kpi { background: rgba(15,23,42,0.65); border: 1px solid var(--ds-line); border-radius: 10px; padding: 12px; }
+.ds-kpi span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ds-slate); }
+.ds-kpi b { display: block; font-size: 20px; color: #fff; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.ds-subcard { background: rgba(15,23,42,0.6); border: 1px solid var(--ds-line); border-radius: 12px; padding: 14px; }
+.ds-kv-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(148,163,184,0.12); font-size: 13px; }
+.ds-kv-row:last-child { border-bottom: 0; }
+.ds-prop-jumps { display: flex; gap: 6px; flex-wrap: wrap; }
+.ds-prop-jbtn { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--ds-line); background: rgba(15,23,42,0.7); color: #fff; font-weight: 700; cursor: pointer; }
+.ds-prop-jbtn.active { background: var(--ds-emerald); color: #052e16; border-color: var(--ds-emerald); }
+.ds-prop-jbtn.picked:not(.active) { border-color: var(--ds-gold); color: var(--ds-gold); }
+.ds-trade-plist { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; }
+.ds-trade-pbtn { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--ds-line); background: rgba(15,23,42,0.55); color: #fff; cursor: pointer; font-size: 13px; }
+.ds-trade-pbtn.active { border-color: var(--ds-emerald); background: rgba(16,185,129,0.18); }
+.ds-tx-list { display: flex; flex-direction: column; gap: 8px; }
+.ds-tx-item { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--ds-line); background: rgba(15,23,42,0.55); }
+.ds-tx-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; font-size: 13px; }
+.ds-tx-head small { margin-left: auto; color: var(--ds-slate); }
+.ds-tx-body { font-size: 12px; color: var(--ds-slate); }
+.ds-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ds-table th, .ds-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(148,163,184,0.14); }
+.ds-table th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ds-slate); }
+
+@media (max-width: 720px) {
+  .ds-rb-cover-grid { grid-template-columns: 1fr; }
+  .ds-rb-cover-art img { max-width: 160px; margin: 0 auto; }
+  .ds-aw-gallery { grid-template-columns: 1fr; }
+  .ds-aw-plaques { grid-template-columns: 1fr; }
+  .ds-rb-grid { grid-template-columns: 1fr; }
+  .ds-rb-hl-val { font-size: 28px; }
+}
