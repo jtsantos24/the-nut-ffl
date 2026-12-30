@@ -44,7 +44,7 @@ const MANIFEST_PATH = path.join(RECAPS_DIR, "manifest.json");
 const SITE_ENTRY = process.env.SITE_ENTRY || "index.html";
 
 const SEASON = process.env.RECAP_SEASON || "2026";
-const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5-20250929";
+const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
 const ELEVENLABS_VOICE_ID = process.env.ELEVENLABS_VOICE_ID || "pNInz6obpgDQGcFmaJgB"; // "Adam" -- energetic premade voice; swap freely
 const ELEVENLABS_MODEL_ID = process.env.ELEVENLABS_MODEL_ID || "eleven_turbo_v2_5";
 const FORCE = String(process.env.RECAP_FORCE || "").toLowerCase() === "true";
