@@ -49,11 +49,54 @@ async function test(category, name, fn) {
   }
 }
 
+const LINES = require("../functions/lib/lines.js");
+async function currentExpected(body, sel) {
+  const lines = await LINES.getOrCreateWeekLines(db, { season: String(body.season || "2026"), week: Number(body.week) });
+  if (!sel || typeof sel !== "object") return undefined;
+  if (sel.marketType === "prop") {
+    const prop = (lines.props || []).find((x) => x.propId === String(sel.propId || ""));
+    const c = prop && (prop.choices || []).find((x) => x.side === String(sel.side || ""));
+    if (!c) return { line: 0, odds: 100 };
+    const odds = Number(c.odds);
+    return { line: Number(prop.threshold || 0), odds: Number.isFinite(odds) && odds !== 0 ? odds : 100 };
+  }
+  const a = Number(sel.marketType === "ou" ? sel.rosterA : sel.pickRosterId);
+  const b = Number(sel.marketType === "ou" ? sel.rosterB : sel.oppRosterId);
+  const m = (lines.matchups || []).find((x) => (x.rosterA === a && x.rosterB === b) || (x.rosterA === b && x.rosterB === a));
+  if (!m) return { line: 0, odds: 100 };
+  const isA = m.rosterA === a;
+  if (sel.marketType === "spread") return { line: Number(isA ? m.spreadA : m.spreadB), odds: 100 };
+  if (sel.marketType === "ml") return { odds: Number(isA ? m.mlA : m.mlB) };
+  if (sel.marketType === "ou") return { line: Number(m.totalLine), odds: 100 };
+  return undefined;
+}
+
 let autoReqSeq = 0;
 async function postFn(name, body, headers = {}) {
   // requestId is mandatory on placeBets; give legacy test calls a unique one unless they opt out.
   if (name === "placeBets" && body && typeof body === "object" && !("requestId" in body)) {
     body = Object.assign({ requestId: "auto_req_" + (++autoReqSeq) + "_" + Math.random().toString(36).slice(2, 8) }, body);
+  }
+  // Earlier tests represent a member who confirmed the current posted lines.
+  // PR10-15 tests pass their own expected values or set __omitExpected.
+  if (name === "placeBets" && body && typeof body === "object") {
+    if (body.__omitExpected) {
+      body = Object.assign({}, body);
+      delete body.__omitExpected;
+      body.selections = (body.selections || []).map((sel) => {
+        const copy = Object.assign({}, sel);
+        delete copy.expected;
+        return copy;
+      });
+    } else if (Array.isArray(body.selections) && Number.isInteger(Number(body.week)) && Number(body.week) >= 1 && Number(body.week) <= 18) {
+      const original = body;
+      const selections = await Promise.all(body.selections.map(async (sel) => {
+        if (!sel || typeof sel !== "object" || "expected" in sel) return sel;
+        const expected = await currentExpected(original, sel);
+        return expected ? Object.assign({}, sel, { expected }) : sel;
+      }));
+      body = Object.assign({}, body, { selections });
+    }
   }
   if (body && typeof body === "object" && body.__omitRequestId) {
     body = Object.assign({}, body);
@@ -974,6 +1017,93 @@ await test("pr10-4", "Emulator function URL and ?sbserver are gated to localhost
   assert.ok(/const host = \/\^\(localhost\|127\\\.0\\\.0\\\.1\)\$\/\.test\(reqHost\) \? reqHost : "127\.0\.0\.1";/.test(src));
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.ok(/const sbLocalPage = \/\^\(localhost\|127\\\.0\\\.0\\\.1\|\\\[::1\\\]\)\$\/\.test\(window\.location\.hostname\);/.test(html));
+});
+
+await test("pr10-15", "Any changed or missing displayed line or odds rejects the entire slip with 409 line_moved; current quote then books", async () => {
+  const ownerId = "owner_beta";
+  const acctRef = db.collection("faab_accounts").doc(ownerId);
+  const acctBefore = await acctRef.get();
+  const overrideRef = db.collection("faab_line_overrides").doc("17:1:2");
+  const overrideBefore = await overrideRef.get();
+  const linesRef = db.collection("sportsbook_lines").doc("2026_17");
+  await LINES.getOrCreateWeekLines(db, { season: "2026", week: 17 });
+  const linesBefore = await linesRef.get();
+  const created = [];
+  try {
+    if (!acctBefore.exists) await acctRef.set({ ownerId, available: 200, openStake: 0, settledNet: 0 });
+    else await acctRef.update({ available: 200 });
+    await overrideRef.set({ value: -3.5, updatedAt: new Date().toISOString() });
+    const base = () => ({ ownerId, passcode: PASS_BETA, season: "2026", week: 17 });
+    const seed = await LINES.getOrCreateWeekLines(db, { season: "2026", week: 17 });
+    const prop = seed.props[0];
+    const raw = [
+      { marketType: "spread", pickRosterId: 1, oppRosterId: 2, stake: 2 },
+      { marketType: "ml", pickRosterId: 3, oppRosterId: 4, stake: 2 },
+      { marketType: "ou", rosterA: 3, rosterB: 4, side: "over", stake: 2 },
+      { marketType: "prop", propId: prop.propId, side: prop.choices[0].side, stake: 2 }
+    ];
+    const withQuotes = async () => Promise.all(raw.map(async (x) => Object.assign({}, x, { expected: await currentExpected(base(), x) })));
+    const snapshot = async () => ({
+      account: (await acctRef.get()).data(),
+      spread: (await db.collection("faab_wagers").get()).size,
+      market: (await db.collection("faab_market_wagers").get()).size,
+      requests: (await db.collection("sportsbook_requests").get()).size
+    });
+
+    for (const [index, field] of [[0, "line"], [0, "odds"], [1, "odds"], [2, "line"], [2, "odds"], [3, "line"], [3, "odds"]]) {
+      const selections = await withQuotes();
+      selections[index].expected[field] += 3;
+      const before = await snapshot();
+      const r = await postFn("placeBets", Object.assign(base(), { selections }));
+      assert.equal(r.status, 409, JSON.stringify(r.data));
+      assert.equal(r.data.code, "line_moved");
+      assert.equal(r.data.ok, false);
+      assert.equal(r.data.currentSelections.length, 4);
+      assert.equal(r.data.currentSelections[index].changed, true);
+      assert.ok(Array.isArray(r.data.lines.matchups) && r.data.lines.matchups.length > 0);
+      assert.deepEqual(await snapshot(), before, "rejected slip must not write anything");
+    }
+
+    const confirmed = await withQuotes();
+    await overrideRef.set({ value: -7.5, updatedAt: new Date().toISOString() });
+    let before = await snapshot();
+    const moved = await postFn("placeBets", Object.assign(base(), { selections: confirmed }));
+    assert.equal(moved.status, 409, JSON.stringify(moved.data));
+    assert.equal(moved.data.code, "line_moved");
+    assert.equal(moved.data.currentSelections[0].line, -7.5);
+    assert.deepEqual(await snapshot(), before);
+
+    before = await snapshot();
+    const missing = await postFn("placeBets", Object.assign(base(), { selections: raw, __omitExpected: true }));
+    assert.equal(missing.status, 409, JSON.stringify(missing.data));
+    assert.equal(missing.data.code, "line_moved");
+    assert.deepEqual(await snapshot(), before);
+
+    const retry = raw.map((x, i) => {
+      const q = moved.data.currentSelections[i];
+      const expected = { odds: q.odds };
+      if (x.marketType !== "ml") expected.line = q.line;
+      return Object.assign({}, x, { expected });
+    });
+    const ok = await postFn("placeBets", Object.assign(base(), { selections: retry }));
+    assert.equal(ok.status, 200, JSON.stringify(ok.data));
+    created.push(...ok.data.wagerIds);
+    assert.equal(ok.data.placedCount, 4);
+    assert.equal((await acctRef.get()).data().available, 192);
+    const w = ok.data.wagerIds.find((x) => x.collection === "faab_wagers");
+    assert.equal((await db.collection(w.collection).doc(w.id).get()).data().spread, -7.5);
+    for (const id of ok.data.wagerIds) {
+      if (id.collection === "faab_market_wagers") {
+        const req = moved.data.currentSelections[raw.findIndex((x) => x.marketType === id.marketType)];
+        assert.equal(id.potentialPayout, req.potentialPayout);
+      }
+    }
+  } finally {
+    for (const w of created) await db.collection(w.collection).doc(w.id).delete();
+    if (acctBefore.exists) await acctRef.set(acctBefore.data()); else await acctRef.delete();
+    if (overrideBefore.exists) await overrideRef.set(overrideBefore.data()); else await overrideRef.delete();
+    if (linesBefore.exists) await linesRef.set(linesBefore.data());
+  }
 });
 
 console.log("\n=== CATEGORY BREAKDOWN ===");

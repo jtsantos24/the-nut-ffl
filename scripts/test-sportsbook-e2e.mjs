@@ -122,6 +122,73 @@ if (exe) launch.executablePath = exe;
 const browser = await chromium.launch(launch);
 
 const blockedExternal = [];
+const LINE_MOVED = "Line moved, please review and confirm";
+let controlOverrides = { "17:1:2": -3.5, "17:3:4": 2.5 };
+
+// Write a complete, explicit set of commissioner overrides to the emulator.
+async function writeOverrides(next) {
+  controlOverrides = Object.assign({}, next);
+  const existing = await db.collection("faab_line_overrides").get();
+  for (const d of existing.docs) {
+    if (!(d.id in controlOverrides)) await d.ref.delete();
+  }
+  for (const [id, value] of Object.entries(controlOverrides)) {
+    await db.collection("faab_line_overrides").doc(id).set({ value, updatedAt: new Date().toISOString() });
+  }
+}
+
+function signed(v) { return (v > 0 ? "+" : "") + Number(v).toFixed(1); }
+
+async function waitForOverrides(page, expected = controlOverrides) {
+  await page.waitForFunction((ov) => {
+    if (typeof FAAB_LINE_OVERRIDES === "undefined" || !FAAB_LINE_OVERRIDES) return false;
+    const keys = Object.keys(ov).sort();
+    if (JSON.stringify(Object.keys(FAAB_LINE_OVERRIDES).sort()) !== JSON.stringify(keys)) return false;
+    if (!keys.every((k) => FAAB_LINE_OVERRIDES[k] === ov[k])) return false;
+    const board = document.querySelector('#ds-page-faab button[data-sb-pick="spread:17:1:2"] .line');
+    if (board && typeof ov["17:1:2"] === "number") {
+      const v = ov["17:1:2"];
+      const text = (v > 0 ? "+" : "") + Number(v).toFixed(1);
+      if (!board.textContent.includes(text)) return false;
+    }
+    return true;
+  }, expected, { timeout: 15000 });
+}
+
+async function setOverrides(page, a12, a34 = 2.5) {
+  await writeOverrides({ "17:1:2": a12, "17:3:4": a34 });
+  await waitForOverrides(page);
+}
+
+async function resetSlip(page) {
+  await page.evaluate(() => {
+    const d = document.getElementById("sbDialog");
+    if (d && d.open) d.close();
+    window.NutSportsbook.state.picks = [];
+    window.NutSportsbook.setTab("lines");
+  });
+}
+
+const isPlaceBets = (r) => r.url().endsWith("/placeBets") && r.request().method() === "POST";
+async function submitDialog(page) {
+  const resp = page.waitForResponse(isPlaceBets, { timeout: 10000 });
+  resp.catch(() => {});
+  await page.locator('#sbDialog [data-sb-action="submitbet"]').click();
+  const response = await resp;
+  return { status: response.status(), data: await response.json() };
+}
+
+async function ledger() {
+  const a = (await db.collection("faab_accounts").doc(TEAM).get()).data();
+  return {
+    available: a.available,
+    openStake: a.openStake,
+    spread: (await db.collection("faab_wagers").where("ownerId", "==", TEAM).get()).size,
+    market: (await db.collection("faab_market_wagers").where("ownerId", "==", TEAM).get()).size,
+    requests: (await db.collection("sportsbook_requests").where("ownerId", "==", TEAM).get()).size
+  };
+}
+
 async function openPage(seedCache) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
   await ctx.addInitScript(({ team, seed, prefix, hash }) => {
@@ -165,10 +232,10 @@ async function openPage(seedCache) {
     if (res.url().endsWith("/placeBets") && res.request().method() === "POST") log.responses.push(res.status());
   });
   await page.goto(WEB + "/?sbtest=1&emu=1&emuPort=8080&emuFnPort=5001#betting", { waitUntil: "load", timeout: 30000 });
-  const pick = page.locator('#ds-page-faab button[data-sb-pick^="spread:"]').first();
+  const pick = page.locator('#ds-page-faab button[data-sb-pick="spread:17:1:2"]');
   await pick.waitFor({ state: "visible", timeout: 15000 });
-  await page.waitForFunction(() => typeof POWER_SCORES !== "undefined" && POWER_SCORES && Object.keys(POWER_SCORES).length > 0, null, { timeout: 15000 }).catch(() => {});
   await page.waitForFunction(() => window.__FAAB_USING_EMULATOR === true && typeof FAAB_FIREBASE_ENABLED !== "undefined" && FAAB_FIREBASE_ENABLED === true, null, { timeout: 15000 });
+  await waitForOverrides(page);
   return { ctx, page, log, pick };
 }
 
@@ -210,6 +277,8 @@ try {
 
   await test("flag on: wrong passcode through the UI is rejected and books nothing", async () => {
     const { page, pick, log } = session;
+    await resetSlip(page);
+    await setOverrides(page, -3.5);
     await openConfirm(page, pick);
     assert.equal((await page.locator('label[for="sbPasscodeInput"]').textContent()).trim(), "Team passcode");
     await page.locator("#sbPasscodeInput").fill("wrong-passcode");
@@ -225,6 +294,8 @@ try {
 
   await test("flag on: placing a spread bet through the UI updates balance and writes the wager", async () => {
     const { page, pick, log } = session;
+    await resetSlip(page);
+    await setOverrides(page, -3.5);
     // Simulate another feature having left a hash behind; a server bet must clear it too.
     await page.evaluate(({ prefix, team, hash }) => localStorage.setItem(prefix + team, hash), { prefix: PREFIX, team: "owner_gamma", hash: TEAM_HASH });
     await openConfirm(page, pick);
@@ -260,6 +331,7 @@ try {
     assert.equal(w.pickRosterId, Number(selected.pickRosterId));
     assert.equal(w.oppRosterId, Number(selected.oppRosterId));
     assert.equal(w.spread, Number(selected.spread));
+    assert.deepEqual(sent.selections[0].expected, { line: selected.spread, odds: 100 });
     const lo = Math.min(w.pickRosterId, w.oppRosterId);
     const lowSpread = lo === 1 ? -3.5 : 2.5;
     assert.equal(w.spread, w.pickRosterId === lo ? lowSpread : -lowSpread);
@@ -274,9 +346,13 @@ try {
 
   await test("flag on: a second bet asks for the passcode again and a moneyline bet is stored", async () => {
     const { page, log } = session;
+    await resetSlip(page);
+    await writeOverrides({ "17:1:2": -3.5, "17:3:4": 2.5 });
     await page.reload({ waitUntil: "load" });
-    await page.waitForFunction(() => window.__FAAB_USING_EMULATOR === true && typeof POWER_SCORES !== "undefined" && Object.keys(POWER_SCORES).length > 0, null, { timeout: 15000 }).catch(() => {});
-    const ml = page.locator('#ds-page-faab button[data-sb-pick^="ml:"]').first();
+    await page.waitForFunction(() => window.__FAAB_USING_EMULATOR === true && typeof FAAB_FIREBASE_ENABLED !== "undefined" && FAAB_FIREBASE_ENABLED === true, null, { timeout: 15000 });
+    const ml = page.locator('#ds-page-faab button[data-sb-pick="ml:17:1:2"]');
+    await ml.waitFor({ state: "visible", timeout: 15000 });
+    await waitForOverrides(page);
     await ml.waitFor({ state: "visible", timeout: 15000 });
     await page.waitForFunction(() => typeof FAAB_FIREBASE_ENABLED !== "undefined" && FAAB_FIREBASE_ENABLED === true && window.NutSportsbook.getCombinedAvailableFaab("owner_alpha") === 190, null, { timeout: 15000 });
     await openConfirm(page, ml);
@@ -288,8 +364,7 @@ try {
       await submit.waitFor({ state: "visible" });
       assert.equal(await submit.isEnabled(), true);
       assert.equal(await page.locator("#sbPasscodeInput").inputValue(), TEAM_PASS);
-      // Live snapshots can re-render the dialog; trigger the same button handler directly.
-      await page.evaluate(() => document.querySelector('#sbDialog [data-sb-action="submitbet"]').click());
+      await submit.click();
     }
     let response;
     try { response = await resp; }
@@ -307,6 +382,186 @@ try {
     await page.waitForFunction(() => window.NutSportsbook.state.picks.length === 0, null, { timeout: 10000 });
     assertNoHash(await storageDump(page));
     assert.deepEqual(log.errors, []);
+  });
+
+  await test("flag on: live override updates the slip and an open confirm dialog", async () => {
+    const { page, pick, log } = session;
+    await resetSlip(page);
+    await setOverrides(page, -3.5);
+    await pick.click();
+    assert.equal(await page.evaluate(() => window.NutSportsbook.state.picks[0].spread), -3.5);
+
+    await setOverrides(page, -4.5);
+    await page.waitForFunction(() => document.getElementById("sbSlip")?.innerText.includes("Alpha Squad -4.5"));
+    assert.match(await page.locator("#sbSlip").innerText(), /Line moved, please review and confirm/);
+
+    await openConfirm(page, pick);
+    await page.locator("#sbPasscodeInput").fill(TEAM_PASS);
+    await setOverrides(page, -5.5);
+    await page.waitForFunction(() => document.querySelector("#sbDialog[open] .sb-summarybox")?.textContent.includes("Alpha Squad -5.5"));
+    assert.equal((await page.locator("#sbDialogErr").textContent()).trim(), LINE_MOVED);
+    assert.equal(await page.locator("#sbPasscodeInput").inputValue(), TEAM_PASS);
+    assert.equal(await page.locator("#sbDialog").evaluate((d) => d.open && d.matches(":modal")), true);
+
+    await setOverrides(page, -3.5);
+    await resetSlip(page);
+    assert.deepEqual(log.errors, []);
+  });
+
+  await test("flag on: override after adding a pick returns line_moved, books nothing, and can be confirmed at the new line", async () => {
+    const { page, pick, log } = session;
+    await resetSlip(page);
+    await setOverrides(page, -3.5);
+    const before = await ledger();
+
+    await pick.click();
+    await page.locator('#ds-page-faab button[data-sb-pick="ml:17:3:4"]').click();
+    await page.locator('#ds-page-faab button[data-sb-pick="ou:17:1:2:over"]').click();
+    assert.equal(await page.evaluate(() => window.NutSportsbook.state.picks.length), 3);
+    // Give every pick the same stake without relying on the single-pick quick buttons.
+    await page.evaluate(() => { window.NutSportsbook.state.picks.forEach((p) => { p.stake = 5; }); window.NutSportsbook.render(); });
+    await openConfirm(page, pick);
+    assert.match(await page.locator("#sbDialog .sb-summarybox").innerText(), /Alpha Squad -3\.5/);
+    await page.locator("#sbPasscodeInput").fill(TEAM_PASS);
+
+    // Change the server lines exactly after the browser sends the values it displayed.
+    let intercepted = 0;
+    const handler = async (route) => {
+      const req = route.request();
+      if (req.method() !== "POST" || intercepted > 0) return route.fallback();
+      intercepted++;
+      await writeOverrides({ "17:1:2": -7.5, "17:3:4": 6.5 });
+      await route.continue();
+    };
+    await page.route("**/placeBets", handler);
+    let first;
+    try {
+      first = await submitDialog(page);
+    } finally {
+      await page.unroute("**/placeBets", handler);
+    }
+    assert.equal(intercepted, 1);
+    assert.equal(first.status, 409, JSON.stringify(first.data));
+    assert.equal(first.data.code, "line_moved");
+    assert.equal(first.data.currentSelections[0].line, -7.5);
+    assert.ok(Array.isArray(first.data.lines.matchups));
+    assert.deepEqual(log.requests[log.requests.length - 1].selections[0].expected, { line: -3.5, odds: 100 });
+    assert.deepEqual(await ledger(), before, "line_moved must not book any pick");
+
+    await waitForOverrides(page);
+    await page.waitForFunction(() => document.querySelector("#sbDialog[open] .sb-summarybox")?.textContent.includes("Alpha Squad -7.5"));
+    assert.equal((await page.locator("#sbDialogErr").textContent()).trim(), LINE_MOVED);
+    const ENG = require("../functions/sportsbook-engine.js");
+    const newMl = ENG.buildMatchupMarkets({ week: 17, pair: { a: 3, b: 4 }, spreadA: 6.5, spreadB: -6.5, ppgA: 170, ppgB: 170 }).ml.a;
+    assert.ok((await page.locator("#sbDialog .sb-summarybox").innerText()).includes(ENG.formatAmericanOdds(newMl)));
+    assert.match(await page.locator("#sbSlip").innerText(), /Alpha Squad -7\.5/);
+
+    const requestsAfterReject = log.requests.length;
+    await page.waitForFunction(() => {
+      const b = document.querySelector('#sbDialog [data-sb-action="submitbet"]');
+      return !!b && !b.disabled;
+    });
+    assert.equal(log.requests.length, requestsAfterReject, "the client must not resubmit automatically");
+
+    await page.locator("#sbPasscodeInput").fill(TEAM_PASS);
+    const second = await submitDialog(page);
+    assert.equal(second.status, 200, JSON.stringify(second.data));
+    const sent = log.requests[log.requests.length - 1];
+    assert.deepEqual(sent.selections[0].expected, { line: -7.5, odds: 100 });
+    assert.deepEqual(sent.selections[1].expected, { odds: newMl });
+    const spreadWager = second.data.wagerIds.find((w) => w.collection === "faab_wagers");
+    assert.equal((await db.collection("faab_wagers").doc(spreadWager.id).get()).data().spread, -7.5);
+    const mlWager = second.data.wagerIds.find((w) => w.marketType === "ml");
+    assert.equal((await db.collection("faab_market_wagers").doc(mlWager.id).get()).data().americanOdds, newMl);
+    const after = await ledger();
+    assert.equal(after.available, before.available - 15);
+    assert.equal(after.openStake, before.openStake + 15);
+    assert.equal(after.spread, before.spread + 1);
+    assert.equal(after.market, before.market + 2);
+    assert.notEqual(sent.requestId, log.requests[log.requests.length - 2].requestId);
+    await page.waitForFunction(() => window.NutSportsbook.state.picks.length === 0 && !document.getElementById("sbDialog")?.open);
+    assert.deepEqual(log.errors, []);
+  });
+
+  await test("flag on: a prop line changed on the server is shown and booked only after reconfirmation", async () => {
+    const { page, log } = session;
+    await resetSlip(page);
+    await setOverrides(page, -3.5);
+    const LINES = require("../functions/lib/lines.js");
+    const initial = await LINES.getOrCreateWeekLines(db, { season: "2026", week: 17 });
+    const prop = initial.props.find((x) => x.propId === "w17_hi");
+    const choice = prop.choices[0];
+    const ref = db.collection("sportsbook_lines").doc("2026_17");
+    const saved = (await ref.get()).data();
+    const before = await ledger();
+    try {
+      await page.locator('#ds-page-faab button[data-sb-tab="props"]').click();
+      await page.locator('#ds-page-faab button[data-sb-pick="prop:17:' + prop.propId + ':' + choice.side + '"]').click({ timeout: 10000 });
+      await openConfirm(page, page.locator('#ds-page-faab button[data-sb-pick="spread:17:1:2"]'));
+      await page.locator("#sbPasscodeInput").fill(TEAM_PASS);
+
+      let intercepted = false;
+      const handler = async (route) => {
+        if (route.request().method() !== "POST" || intercepted) return route.fallback();
+        intercepted = true;
+        const props = saved.props.map((x) => x.propId === prop.propId
+          ? Object.assign({}, x, { threshold: 245, choices: x.choices.map((c) => c.side === choice.side ? Object.assign({}, c, { label: "Over 245", odds: 150 }) : c) })
+          : x);
+        await ref.update({ props });
+        await route.continue();
+      };
+      await page.route("**/placeBets", handler);
+      let first;
+      try { first = await submitDialog(page); }
+      finally { await page.unroute("**/placeBets", handler); }
+      assert.equal(first.status, 409, JSON.stringify(first.data));
+      assert.equal(first.data.code, "line_moved");
+      assert.deepEqual(await ledger(), before);
+      await page.waitForFunction(() => document.querySelector("#sbDialog[open] .sb-summarybox")?.textContent.includes("Over 245"));
+      assert.equal((await page.locator("#sbDialogErr").textContent()).trim(), LINE_MOVED);
+
+      await page.locator("#sbPasscodeInput").fill(TEAM_PASS);
+      const second = await submitDialog(page);
+      assert.equal(second.status, 200, JSON.stringify(second.data));
+      assert.deepEqual(log.requests[log.requests.length - 1].selections[0].expected, { line: 245, odds: 150 });
+      const w = (await db.collection("faab_market_wagers").doc(second.data.wagerIds[0].id).get()).data();
+      assert.equal(w.threshold, 245);
+      assert.equal(w.odds, 150);
+      await page.waitForFunction(() => window.NutSportsbook.state.picks.length === 0 && !document.getElementById("sbDialog")?.open);
+      assert.deepEqual(log.errors, []);
+    } finally {
+      await ref.set(saved);
+    }
+  });
+
+  await test("flag on: locking the week while the dialog is open shows that betting is locked", async () => {
+    const { page, pick, log } = session;
+    await resetSlip(page);
+    await setOverrides(page, -3.5);
+    const scheduleRef = db.collection("sportsbook_config").doc("schedule");
+    const saved = (await scheduleRef.get()).data();
+    const before = await ledger();
+    try {
+      await openConfirm(page, pick);
+      await page.locator("#sbPasscodeInput").fill(TEAM_PASS);
+      await scheduleRef.set({ seasons: { "2026": { "16": Date.now() - 86400000, "17": Date.now() - 1000 } } });
+      const r = await submitDialog(page);
+      assert.equal(r.status, 400, JSON.stringify(r.data));
+      assert.equal(r.data.reason, "betting_locked");
+      await page.waitForFunction(() => document.getElementById("sbDialogErr")?.textContent === "Betting is locked for this week");
+      assert.equal(await page.locator("#sbDialog").evaluate((d) => d.open), true);
+      assert.deepEqual(await ledger(), before);
+
+      // The browser's own lock time produces the same message.
+      await page.clock.setFixedTime(new Date("2026-12-31T16:20:01-08:00"));
+      await page.evaluate(() => window.NutSportsbook.render());
+      await page.waitForFunction(() => document.getElementById("sbDialogErr")?.textContent === "Betting is locked for this week");
+      assert.deepEqual(log.errors, []);
+    } finally {
+      await scheduleRef.set(saved);
+      await page.clock.setFixedTime(new Date("2026-12-30T12:00:00-08:00"));
+      await resetSlip(page);
+    }
   });
 
   await test("flag off: previously remembered passcode hash is left unchanged", async () => {

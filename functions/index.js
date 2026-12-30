@@ -116,7 +116,10 @@ exports.placeBets = onRequest(FUNCTION_OPTS, async (req, res) => {
     }
     const code = (err && err.code) || "internal";
     const message = (err && err.message) || "Could not place bet slip.";
-    res.status(status).json({ ok: false, code, error: message });
+    const body = { ok: false, code, error: message };
+    if (code === "line_moved" && err.details) Object.assign(body, err.details);
+    if (err && err.reason === "betting_locked") body.reason = "betting_locked";
+    res.status(status).json(body);
   }
 });
 

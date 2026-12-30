@@ -3,7 +3,7 @@
 const crypto = require("crypto");
 const ENG = require("../sportsbook-engine.js");
 const sleeper = require("./sleeper.js");
-const { getOrCreateWeekLines } = require("./lines.js");
+const { getOrCreateWeekLines, applyCurrentOverrides } = require("./lines.js");
 const rateLimit = require("./ratelimit.js");
 
 function makeError(httpStatus, code, message) {
@@ -228,6 +228,45 @@ function priceSelection(sel, lines, ownerId, season, week, nowIso) {
   throw makeError(400, "invalid-argument", "Unsupported marketType: " + marketType);
 }
 
+// The line and odds the server would book for a priced selection.
+function quoteFor(item) {
+  const d = item.docData;
+  const marketType = d.marketType || "spread";
+  const q = { marketType, odds: 100, potentialPayout: d.potentialPayout };
+  if (marketType === "spread") q.line = Number(d.spread);
+  else if (marketType === "ml") q.odds = Number(d.americanOdds);
+  else if (marketType === "ou") q.line = Number(d.totalLine);
+  else if (marketType === "prop") { q.line = Number(d.threshold); q.odds = Number(d.odds); q.label = d.pickLabel; q.question = d.propQuestion; }
+  return q;
+}
+
+function sameNumber(a, b) {
+  return typeof a === "number" && Number.isFinite(a) && typeof b === "number" && Number.isFinite(b) && a === b;
+}
+
+// Every selection must carry the exact line and odds the member confirmed.
+// If any differs, reject the whole slip before writing anything.
+function assertConfirmedLines(selections, priced, lines) {
+  const currentSelections = priced.map((item, index) => Object.assign({ index }, quoteFor(item)));
+  let moved = false;
+  selections.forEach((sel, index) => {
+    const q = currentSelections[index];
+    const expected = sel && sel.expected && typeof sel.expected === "object" ? sel.expected : null;
+    let same = !!expected && sameNumber(expected.odds, q.odds);
+    if (same && q.marketType !== "ml") same = sameNumber(expected.line, q.line);
+    q.changed = !same;
+    if (!same) moved = true;
+  });
+  if (moved) {
+    const err = makeError(409, "line_moved", "Line moved, please review and confirm");
+    err.details = {
+      currentSelections,
+      lines: { season: lines.season, week: lines.week, lockTimeMs: lines.lockTimeMs, matchups: lines.matchups || [], props: lines.props || [] }
+    };
+    throw err;
+  }
+}
+
 async function handlePlaceBets(db, payload, opts) {
   if (!payload || typeof payload !== "object") {
     throw makeError(400, "invalid-argument", "Request body must be a JSON object.");
@@ -302,11 +341,14 @@ async function handlePlaceBets(db, payload, opts) {
   const lines = await getOrCreateWeekLines(db, { season, week, leagueId });
 
   if (nowMs >= Number(lines.lockTimeMs)) {
-    throw makeError(400, "failed-precondition", "Betting is locked for Week " + week + ".");
+    const err = makeError(400, "failed-precondition", "Betting is locked for Week " + week + ".");
+    err.reason = "betting_locked";
+    throw err;
   }
 
   const nowIso = new Date(nowMs).toISOString();
   const priced = selections.map((sel) => priceSelection(sel, lines, ownerId, season, week, nowIso));
+  assertConfirmedLines(selections, priced, lines);
   const totalStake = priced.reduce((sum, item) => sum + item.stake, 0);
 
   const txResult = await db.runTransaction(async (tx) => {
@@ -331,6 +373,40 @@ async function handlePlaceBets(db, payload, opts) {
     }
     if (!acctSnap.exists) {
       throw makeError(409, "failed-precondition", "FAAB account not initialized for this team.");
+    }
+
+    // Recheck inside the transaction so an override arriving after the first read cannot be booked unseen.
+    const [txLines, txOverrides] = await Promise.all([
+      tx.get(db.collection("sportsbook_lines").doc(season + "_" + week)),
+      tx.get(db.collection("faab_line_overrides"))
+    ]);
+    const txSchedule = await tx.get(db.collection("sportsbook_config").doc("schedule"));
+    let txLock = lines.lockTimeMs;
+    if (txSchedule.exists) {
+      const sc = txSchedule.data() || {};
+      const bySeason = sc.seasons && sc.seasons[String(season)];
+      if (bySeason && typeof bySeason[String(week)] === "number") txLock = bySeason[String(week)];
+      else if (sc.weeks && typeof sc.weeks[String(week)] === "number") txLock = sc.weeks[String(week)];
+      else txLock = sleeper.getDefaultLockTimeMs(week);
+    } else {
+      txLock = sleeper.getDefaultLockTimeMs(week);
+    }
+    if (Date.now() >= Number(txLock) || nowMs >= Number(txLock)) {
+      const err = makeError(400, "failed-precondition", "Betting is locked for Week " + week + ".");
+      err.reason = "betting_locked";
+      throw err;
+    }
+
+    let latestLines = lines;
+    if (txLines.exists) {
+      const ov = {};
+      txOverrides.forEach((d) => {
+        const data = d.data();
+        if (data && typeof data.value === "number") ov[d.id] = data.value;
+      });
+      latestLines = applyCurrentOverrides(txLines.data() || {}, ov, lines.lockTimeMs);
+      const latestPriced = selections.map((sel) => priceSelection(sel, latestLines, ownerId, season, week, nowIso));
+      assertConfirmedLines(selections, latestPriced, latestLines);
     }
 
     const acct = acctSnap.data() || {};

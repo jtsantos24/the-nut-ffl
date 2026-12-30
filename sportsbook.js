@@ -372,6 +372,225 @@
     };
   }
 
+  // ---------- SERVER-MODE LINE REFRESH ----------
+  const LINE_MOVED_MSG = "Line moved, please review and confirm";
+  const LOCKED_MSG = "Betting is locked for this week";
+  let slipLineMoved = false;
+
+  function displayedQuote(p) {
+    if (p.marketType === "spread") return { line: Number(p.spread), odds: 100 };
+    if (p.marketType === "ml") return { odds: Number(p.americanOdds) };
+    if (p.marketType === "ou") return { line: Number(p.totalLine), odds: 100 };
+    if (p.marketType === "prop") return { line: Number(p.threshold || 0), odds: p.propOdds != null ? Number(p.propOdds) : 100 };
+    return {};
+  }
+  function quoteKey(q) {
+    return JSON.stringify([q.line === undefined ? null : Number(q.line), Number(q.odds)]);
+  }
+  function normalizeOdds(v) {
+    const n = Number(v);
+    return Number.isFinite(n) && n !== 0 ? n : 100;
+  }
+
+  function localPickQuote(p) {
+    if (typeof LAST_MATCHUPS === "undefined" || !LAST_MATCHUPS || !Array.isArray(LAST_MATCHUPS.pairs)) return null;
+    if (Number(LAST_MATCHUPS.week) !== Number(p.week)) return null;
+    const pairs = LAST_MATCHUPS.pairs;
+    if (p.marketType === "prop") {
+      const prop = getPropsForBoard({ week: p.week, pairs: pairs }).find(function (x) { return x.propId === p.propId; });
+      const choice = prop && (prop.choices || []).find(function (c) { return c.side === p.side; });
+      if (!choice) return null;
+      return { line: Number(prop.threshold || 0), odds: normalizeOdds(choice.odds), label: choice.label, question: prop.question };
+    }
+    const a = Number(p.marketType === "ou" ? p.rosterA : p.pickRosterId);
+    const b = Number(p.marketType === "ou" ? p.rosterB : p.oppRosterId);
+    const pair = pairs.find(function (x) { return (x.a === a && x.b === b) || (x.a === b && x.b === a); });
+    if (!pair) return null;
+    const m = buildMarketsForPair(p.week, pair);
+    if (p.marketType === "spread") return { line: Number(pair.a === a ? m.spread.a : m.spread.b), odds: 100 };
+    if (p.marketType === "ml") return { odds: Number(pair.a === a ? m.ml.a : m.ml.b) };
+    if (p.marketType === "ou") return { line: Number(m.ou.total), odds: 100 };
+    return null;
+  }
+
+  function serverPickQuote(p, lines) {
+    if (!lines || Number(lines.week) !== Number(p.week)) return null;
+    if (p.marketType === "prop") {
+      const prop = (lines.props || []).find(function (x) { return x.propId === p.propId; });
+      const choice = prop && (prop.choices || []).find(function (c) { return c.side === p.side; });
+      if (!choice) return null;
+      return { line: Number(prop.threshold || 0), odds: normalizeOdds(choice.odds), label: choice.label, question: prop.question };
+    }
+    const a = Number(p.marketType === "ou" ? p.rosterA : p.pickRosterId);
+    const b = Number(p.marketType === "ou" ? p.rosterB : p.oppRosterId);
+    const m = (lines.matchups || []).find(function (x) {
+      return (x.rosterA === a && x.rosterB === b) || (x.rosterA === b && x.rosterB === a);
+    });
+    if (!m) return null;
+    const isA = m.rosterA === a;
+    if (p.marketType === "ou") return { line: Number(m.totalLine), odds: 100 };
+    const lo = Math.min(m.rosterA, m.rosterB);
+    const stored = m.rosterA === lo ? m.spreadA : m.spreadB;
+    let low = typeof m.autoSpreadLow === "number" ? m.autoSpreadLow : stored;
+    const ovKey = p.week + ":" + lo + ":" + Math.max(m.rosterA, m.rosterB);
+    if (typeof FAAB_LINE_OVERRIDES !== "undefined" && FAAB_LINE_OVERRIDES && typeof FAAB_LINE_OVERRIDES[ovKey] === "number") {
+      low = FAAB_LINE_OVERRIDES[ovKey];
+    }
+    const spreadA = m.rosterA === lo ? low : -low;
+    const mk = ENG.buildMatchupMarkets({
+      week: p.week, pair: { a: m.rosterA, b: m.rosterB },
+      spreadA: spreadA, spreadB: -spreadA, ppgA: m.ppgA, ppgB: m.ppgB, lockTimeMs: lines.lockTimeMs
+    });
+    if (p.marketType === "spread") return { line: Number(isA ? mk.spread.a : mk.spread.b), odds: 100 };
+    if (p.marketType === "ml") return { odds: Number(isA ? mk.ml.a : mk.ml.b) };
+    return null;
+  }
+
+  function applyPickQuote(p, q) {
+    const before = quoteKey(displayedQuote(p));
+    const beforeTitle = p.title;
+    if (p.marketType === "spread") {
+      p.spread = Number(q.line);
+      p.title = (p.pickTeamName || "Team") + " " + ENG.formatSpread(p.spread);
+    } else if (p.marketType === "ml") {
+      p.americanOdds = Number(q.odds);
+      p.title = (p.pickTeamName || "Team") + " ML (" + ENG.formatAmericanOdds(p.americanOdds) + ")";
+    } else if (p.marketType === "ou") {
+      p.totalLine = Number(q.line);
+      p.title = (p.side === "over" ? "Over " : "Under ") + p.totalLine.toFixed(1);
+    } else if (p.marketType === "prop") {
+      p.threshold = Number(q.line);
+      p.propOdds = normalizeOdds(q.odds);
+      if (q.label) p.title = q.label;
+      if (q.question) { p.propQuestion = q.question; p.detail = q.question; }
+    }
+    return before !== quoteKey(displayedQuote(p)) || beforeTitle !== p.title;
+  }
+
+  function localSignature(p) {
+    const q = localPickQuote(p);
+    if (!q) return null;
+    return quoteKey(q) + "|" + overrideSignature(p);
+  }
+  function overrideSignature(p) {
+    if (p.marketType === "prop") return "";
+    const a = Number(p.marketType === "ou" ? p.rosterA : p.pickRosterId);
+    const b = Number(p.marketType === "ou" ? p.rosterB : p.oppRosterId);
+    const key = p.week + ":" + Math.min(a, b) + ":" + Math.max(a, b);
+    const v = typeof FAAB_LINE_OVERRIDES !== "undefined" && FAAB_LINE_OVERRIDES ? FAAB_LINE_OVERRIDES[key] : null;
+    return typeof v === "number" ? String(v) : "auto";
+  }
+
+  // Returns the quote the slip should show now. A server correction sticks until the local board changes.
+  function desiredPickQuote(p) {
+    const local = localPickQuote(p);
+    if (!local) return null;
+    if (p.serverCorrection) {
+      if (p.serverCorrection.baseline === localSignature(p)) return p.serverCorrection.quote;
+      delete p.serverCorrection;
+    }
+    return local;
+  }
+
+  function setServerCorrection(p, q) {
+    p.serverCorrection = { baseline: localSignature(p), quote: q };
+    return applyPickQuote(p, q);
+  }
+
+  function isConfirmDialogOpen() {
+    const d = document.getElementById("sbDialog");
+    return !!(d && d.open && d.dataset.sbConfirm === "1");
+  }
+
+  function confirmSummaryHtml() {
+    const s = slipStats();
+    return '<div class="sb-summarybox">' +
+      state.picks.map(function (p) {
+        let title = p.title;
+        if (isServerMode() && p.marketType === "prop" && displayedQuote(p).odds !== 100) {
+          title += " (" + ENG.formatAmericanOdds(displayedQuote(p).odds) + ")";
+        }
+        return '<div class="sb-totalrow"><span>' + esc(title) + '</span><b>' + fmtNum(p.stake) + ' FAAB</b></div>';
+      }).join("") +
+      '<div class="sb-totalrow big"><span>Potential return</span><b>' + fmtNum(s.totalReturn) + ' FAAB</b></div></div>';
+  }
+
+  function pickIsLocked(p) {
+    return typeof isWeekLocked === "function" && !!isWeekLocked(p.week);
+  }
+
+  function updateConfirmDialog() {
+    if (!isServerMode() || !isConfirmDialogOpen()) return;
+    const d = document.getElementById("sbDialog");
+    const box = d.querySelector(".sb-summarybox");
+    if (box) box.outerHTML = confirmSummaryHtml();
+    d.dataset.sbQuotes = JSON.stringify(state.picks.map(function (p) { return [p.key, quoteKey(displayedQuote(p))]; }));
+    const errEl = document.getElementById("sbDialogErr");
+    if (errEl && state.picks.some(pickIsLocked)) errEl.textContent = LOCKED_MSG;
+    else if (errEl && slipLineMoved) errEl.textContent = LINE_MOVED_MSG;
+  }
+
+  function syncServerPicks() {
+    if (!isServerMode() || !state.picks.length) return false;
+    let changed = false;
+    state.picks.forEach(function (p) {
+      const q = desiredPickQuote(p);
+      if (q && applyPickQuote(p, q)) changed = true;
+    });
+    if (changed) slipLineMoved = true;
+    return changed;
+  }
+
+  let SERVER_LINES_SUBSCRIBED = false;
+  let SERVER_LINES = {};
+  function ensureServerLinesSubscription() {
+    if (SERVER_LINES_SUBSCRIBED || !isServerMode()) return;
+    if (typeof FAAB_FIREBASE_ENABLED === "undefined" || !FAAB_FIREBASE_ENABLED || !window.__FAAB_FB) return;
+    const fb = window.__FAAB_FB;
+    SERVER_LINES_SUBSCRIBED = true;
+    try {
+      fb.onSnapshot(fb.collection(fb.db, "sportsbook_lines"), function (snap) {
+        const season = String(typeof FAAB_CURRENT_SEASON !== "undefined" ? FAAB_CURRENT_SEASON : "2026");
+        let changed = false;
+        snap.docs.forEach(function (d) {
+          const data = d.data() || {};
+          const prev = SERVER_LINES[d.id];
+          SERVER_LINES[d.id] = data;
+          // The first stored line set is created by the first bet. Existing picks follow the board
+          // unless a previously posted server line actually changes.
+          if (!prev) return;
+          if (d.id !== season + "_" + data.week) return;
+          state.picks.forEach(function (p) {
+            if (Number(p.week) !== Number(data.week)) return;
+            const before = serverPickQuote(p, prev);
+            const after = serverPickQuote(p, data);
+            if (before && after && (quoteKey(before) !== quoteKey(after) || before.label !== after.label)) {
+              if (setServerCorrection(p, after)) changed = true;
+            }
+          });
+        });
+        if (changed) { slipLineMoved = true; render(); }
+      }, function () {});
+    } catch (_) {}
+  }
+
+  // Catch local data changes that did not themselves re-render the sportsbook.
+  setInterval(function () {
+    if (!isServerMode() || !state.picks.length) return;
+    const changed = state.picks.some(function (p) {
+      const local = localPickQuote(p);
+      if (!local) return false;
+      let q = local;
+      if (p.serverCorrection && p.serverCorrection.baseline === localSignature(p)) q = p.serverCorrection.quote;
+      return quoteKey(q) !== quoteKey(displayedQuote(p)) || (q.label && p.marketType === "prop" && q.label !== p.title);
+    });
+    const d = document.getElementById("sbDialog");
+    const errEl = document.getElementById("sbDialogErr");
+    const lockChanged = isConfirmDialogOpen() && state.picks.some(pickIsLocked) && errEl && errEl.textContent !== LOCKED_MSG;
+    if (changed) render();
+    else if (lockChanged && d) updateConfirmDialog();
+  }, 1000);
+
   // Atomic multi-bet submission across faab_wagers (spread) + faab_market_wagers (ml/ou/prop).
   function slipSuccessMessage(picks) {
     if (isNewMarketsWriteEnabled() && picks.some(function (p) { return p.marketType !== "spread" && picks.length === 1; })) {
@@ -392,6 +611,10 @@
   }
 
   function slipErrorMessage(err) {
+    if (err && err.code === "line_moved") return LINE_MOVED_MSG;
+    if (err && (err.code === "betting_locked" || err.reason === "betting_locked" ||
+        (isServerMode() && /^(Betting is locked for Week |Betting is locked for this week)/.test(String(err.message || ""))))) return LOCKED_MSG;
+    if (isServerMode() && err && err.code === "locked") return LOCKED_MSG;
     if (err && err.code === "permission-denied") return "Incorrect passcode — bet not placed.";
     if (err && err.code === "no-passcode") return "Enter your passcode first.";
     if (err && err.code === "resource-exhausted") return err.message || "Too many incorrect passcode attempts. Try again later.";
@@ -402,6 +625,19 @@
   }
 
   function submitSlipAtomic(rawPasscode) {
+    if (isServerMode()) {
+      if (state.picks.some(pickIsLocked)) return Promise.reject({ code: "betting_locked", message: LOCKED_MSG });
+      if (state.submitting) return Promise.reject({ code: "submitting" });
+      const d = document.getElementById("sbDialog");
+      const shown = isConfirmDialogOpen() ? d.dataset.sbQuotes : null;
+      const changed = syncServerPicks();
+      const now = JSON.stringify(state.picks.map(function (p) { return [p.key, quoteKey(displayedQuote(p))]; }));
+      if (changed || (shown != null && shown !== now)) {
+        slipLineMoved = true;
+        render();
+        return Promise.reject({ code: "line_moved", message: LINE_MOVED_MSG });
+      }
+    }
     const stats = slipStats();
     if (!isNewMarketsWriteEnabled() && state.picks.some(function (p) { return p.marketType !== "spread"; })) {
       return Promise.reject({ code: "coming-soon" });
@@ -463,6 +699,8 @@
           sel.propId = p.propId;
           sel.side = p.side;
         }
+        // Exact line and odds shown to the member; the server rejects the slip if either moved.
+        sel.expected = displayedQuote(p);
         return sel;
       });
       const slipWeeks = Array.from(new Set(submitted.map(function (p) { return Number(p.week); })));
@@ -480,6 +718,7 @@
       };
       reqBody.passcode = rawPasscode;
 
+      state.submitting = true;
       return fetch(getFunctionsBaseUrl() + "/placeBets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -487,11 +726,14 @@
       }).then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (data) {
           if (!res.ok || !data.ok) {
-            throw { code: data.code || "server-error", message: data.error || "Bet rejected." };
+            throw { code: data.code || "server-error", message: data.error || "Bet rejected.", reason: data.reason,
+              currentSelections: data.currentSelections, lines: data.lines };
           }
           return data;
         });
       }).then(function (data) {
+        state.submitting = false;
+        slipLineMoved = false;
         // Server mode never stores the passcode hash.
         if (typeof faabForgetAllPasscodeHashes === "function") faabForgetAllPasscodeHashes();
         return Promise.resolve().then(function () {
@@ -505,6 +747,22 @@
           return data;
         });
       }).catch(function (err) {
+        state.submitting = false;
+        if (err && err.code === "line_moved") {
+          const current = Array.isArray(err.currentSelections) ? err.currentSelections : [];
+          state.picks.forEach(function (p) {
+            const idx = submitted.findIndex(function (x) { return x.key === p.key; });
+            const q = current.find(function (c) { return c.index === idx && c.marketType === p.marketType; });
+            if (idx >= 0 && q) setServerCorrection(p, q);
+          });
+          slipLineMoved = true;
+          render();
+          updateConfirmDialog();
+        } else if (err && (err.code === "betting_locked" || err.reason === "betting_locked" ||
+            /^Betting is locked for Week /.test(String(err.message || "")))) {
+          const errEl = document.getElementById("sbDialogErr");
+          if (errEl) errEl.textContent = LOCKED_MSG;
+        }
         if (err && err.code === "permission-denied") {
           if (typeof faabForgetPasscodeHash === "function") faabForgetPasscodeHash(ownerId);
           if (typeof showBettingToast === "function") showBettingToast("Incorrect passcode — bet not placed.");
@@ -804,7 +1062,8 @@
     } else if (!state.picks.length) {
       body = '<div class="sb-empty"><b>Your bet slip is empty</b>' + (newEnabled ? 'Tap any Spread, ML, O/U, or League Prop button to build your slip.' : 'Tap any Spread button to build your slip.') + '</div>';
     } else {
-      body = state.picks.map(function (p, i) {
+      body = (isServerMode() && slipLineMoved ? '<div class="sb-warn sb-line-moved" role="status">' + LINE_MOVED_MSG + '</div>' : '') +
+      state.picks.map(function (p, i) {
         const ret = !newEnabled && p.marketType === "spread" ? Number(p.stake || 0) * 2 : ENG.calculatePotentialPayout(p.stake, p.marketType, p.americanOdds);
         const tag = p.marketType === "spread" ? "Spread · 1:1"
           : p.marketType === "ml" ? "Moneyline · " + ENG.formatAmericanOdds(p.americanOdds)
@@ -1029,8 +1288,14 @@
 
   function render() {
     ensureMarketSubscription();
+    ensureServerLinesSubscription();
     const mount = document.getElementById("dsSportsbookRoot");
     if (!mount) return;
+    if (!state.picks.length) slipLineMoved = false;
+    syncServerPicks();
+    const oldDialog = isServerMode() ? document.getElementById("sbDialog") : null;
+    const keepDialog = oldDialog && oldDialog.open ? oldDialog : null;
+    const focused = keepDialog && keepDialog.contains(document.activeElement) ? document.activeElement : null;
 
     const board = currentBoardData();
     if (!board || !getTeams().length) {
@@ -1129,6 +1394,18 @@
         '<button type="button" class="sb-slipbar" id="sbSlipBar" data-sb-action="opensheet">' + barHtml + '</button>' +
         '<dialog class="sb-dialog" id="sbDialog"></dialog>' +
       '</div>';
+
+    if (keepDialog) {
+      const replacement = document.getElementById("sbDialog");
+      const staleConfirm = keepDialog.dataset.sbConfirm === "1" && !state.picks.length;
+      if (replacement && !staleConfirm) {
+        replacement.replaceWith(keepDialog);
+        keepDialog.removeAttribute("open");
+        keepDialog.showModal();
+        updateConfirmDialog();
+        if (focused) { try { focused.focus({ preventScroll: true }); } catch (_) {} }
+      }
+    }
 
     document.body.classList.toggle("sb-sheet-open", state.sheetOpen);
     updateBarVisibility();
@@ -1246,6 +1523,11 @@
         stake: 10
       });
     }
+    if (isServerMode() && kind === "prop") {
+      const added = state.picks.find(function (p) { return p.key === key; });
+      const q = added && localPickQuote(added);
+      if (q) added.propOdds = q.odds;
+    }
     render();
   }
 
@@ -1253,6 +1535,8 @@
   function showDialog(title, bodyHtml, actionsHtml) {
     const dlg = document.getElementById("sbDialog");
     if (!dlg) return;
+    delete dlg.dataset.sbConfirm;
+    delete dlg.dataset.sbQuotes;
     dlg.innerHTML = '<div class="sb-panelhead"><h3>' + title + '</h3>' +
       '<button type="button" class="sb-iconbtn" data-sb-action="closedialog" aria-label="Close">' + icon("M6 6l12 12M18 6L6 18") + '</button></div>' +
       bodyHtml +
@@ -1261,6 +1545,7 @@
   }
 
   function openConfirmDialog() {
+    if (isServerMode() && syncServerPicks()) render();
     const s = slipStats();
     if (!s.canSubmit) return;
 
@@ -1299,11 +1584,7 @@
       : !!(typeof FAAB_FIREBASE_ENABLED !== "undefined" && FAAB_FIREBASE_ENABLED &&
         typeof faabCachedPasscodeHash === "function" && !faabCachedPasscodeHash(s.ownerId));
 
-    const summary = '<div class="sb-summarybox">' +
-      state.picks.map(function (p) {
-        return '<div class="sb-totalrow"><span>' + esc(p.title) + '</span><b>' + fmtNum(p.stake) + ' FAAB</b></div>';
-      }).join("") +
-      '<div class="sb-totalrow big"><span>Potential return</span><b>' + fmtNum(s.totalReturn) + ' FAAB</b></div></div>';
+    const summary = confirmSummaryHtml();
 
     const passcodeField = needsPasscode
       ? '<label for="sbPasscodeInput" style="display:block;font-size:12px;color:var(--sb-slate);margin-top:8px">Team passcode' + (isServerMode() ? '' : ' (remembered on this device)') + '</label>' +
@@ -1319,6 +1600,17 @@
         '<button type="button" class="sb-primary" data-sb-action="submitbet">Place ' + fmtNum(s.totalStake) + ' FAAB</button>' +
       '</div>'
     );
+    if (isServerMode()) {
+      const d = document.getElementById("sbDialog");
+      if (d) {
+        d.dataset.sbConfirm = "1";
+        d.dataset.sbQuotes = JSON.stringify(state.picks.map(function (p) { return [p.key, quoteKey(displayedQuote(p))]; }));
+        if (slipLineMoved) {
+          const errEl = document.getElementById("sbDialogErr");
+          if (errEl) errEl.textContent = LINE_MOVED_MSG;
+        }
+      }
+    }
   }
 
   function openCommissionerEditor() {
@@ -1385,13 +1677,18 @@
       case "confirm": openConfirmDialog(); break;
       case "closedialog": { const d = document.getElementById("sbDialog"); if (d && d.open) d.close(); break; }
       case "submitbet": {
+        if (isServerMode() && state.submitting) break;
         const pcInput = document.getElementById("sbPasscodeInput");
         const rawPc = pcInput ? pcInput.value.trim() : "";
         btn.disabled = true;
         submitSlipAtomic(rawPc).then(function () {
           const d = document.getElementById("sbDialog"); if (d && d.open) d.close();
         }).catch(function (err) {
-          btn.disabled = false;
+          btn.disabled = isServerMode() && !!err && (err.code === "betting_locked" || err.reason === "betting_locked");
+          if (isServerMode()) {
+            const currentBtn = document.querySelector('#sbDialog [data-sb-action="submitbet"]');
+            if (currentBtn) currentBtn.disabled = btn.disabled;
+          }
           const errEl = document.getElementById("sbDialogErr");
           if (errEl) errEl.textContent = slipErrorMessage(err);
           if (!isNewMarketsWriteEnabled()) {
