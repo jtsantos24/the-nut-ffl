@@ -766,6 +766,9 @@
         if (err && err.code === "permission-denied") {
           if (typeof faabForgetPasscodeHash === "function") faabForgetPasscodeHash(ownerId);
           if (typeof showBettingToast === "function") showBettingToast("Incorrect passcode — bet not placed.");
+        } else if (err && (err.code === "betting_locked" || err.reason === "betting_locked" ||
+            /^Betting is locked for Week /.test(String(err.message || "")))) {
+          if (typeof showBettingToast === "function") showBettingToast(LOCKED_MSG);
         } else if (err && err.message) {
           if (typeof showBettingToast === "function") showBettingToast(err.message);
         } else {

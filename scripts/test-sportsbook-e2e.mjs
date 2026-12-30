@@ -252,14 +252,51 @@ function assertNoHash(dump) {
   }
 }
 
+async function waitForPasscode(page) {
+  await page.locator("#sbDialog[open] #sbPasscodeInput").waitFor({ state: "visible", timeout: 15000 });
+  await page.waitForFunction(() => {
+    const input = document.querySelector("#sbDialog[open] #sbPasscodeInput");
+    return !!input && !input.disabled && !input.readOnly;
+  }, null, { timeout: 15000 });
+  return page.locator("#sbDialog[open] #sbPasscodeInput");
+}
+
 async function openConfirm(page, pick) {
-  if (!(await page.evaluate(() => window.NutSportsbook.state.picks.length > 0))) await pick.click();
-  await page.waitForFunction(() => window.NutSportsbook.state.picks.length > 0);
-  await page.locator("#ds-page-faab").locator('[data-sb-quick="10"]').first().evaluate((el) => el.click()).catch(() => {});
-  const confirm = page.locator('[data-sb-action="confirm"]').first();
-  await confirm.waitFor({ state: "attached" });
-  await confirm.evaluate((el) => el.click());
-  await page.locator("#sbPasscodeInput").waitFor({ state: "visible", timeout: 10000 });
+  if (!(await page.evaluate(() => window.NutSportsbook.state.picks.length > 0))) {
+    await pick.waitFor({ state: "visible", timeout: 15000 });
+    await pick.click();
+  }
+  await page.waitForFunction(() => window.NutSportsbook.state.picks.length > 0, null, { timeout: 15000 });
+  if (await page.evaluate(() => window.NutSportsbook.state.picks.length) === 1) {
+    await page.waitForFunction(() => !!document.querySelector('#ds-page-faab [data-sb-quick="10"]'), null, { timeout: 15000 });
+    await page.locator('#ds-page-faab [data-sb-quick="10"]').first().evaluate((el) => el.click());
+  }
+
+  // The button may be attached but disabled while the reloaded page is still syncing.
+  const confirmReady = await page.waitForFunction(() => {
+    const confirm = document.querySelector('#ds-page-faab [data-sb-action="confirm"]');
+    return !!confirm && !confirm.disabled;
+  }, null, { timeout: 15000 });
+  await confirmReady.dispose();
+
+  const opened = await page.evaluate(() => {
+    const confirm = document.querySelector('#ds-page-faab [data-sb-action="confirm"]');
+    if (confirm && !confirm.disabled) confirm.click();
+    return !!document.querySelector("#sbDialog[open] #sbPasscodeInput");
+  });
+  if (!opened) {
+    // Open the dialog only; bet submissions are never retried by this helper.
+    const retry = await page.waitForFunction(() => {
+      if (document.querySelector("#sbDialog[open] #sbPasscodeInput")) return true;
+      const d = document.getElementById("sbDialog");
+      if (d && d.open) return false;
+      const confirm = document.querySelector('#ds-page-faab [data-sb-action="confirm"]');
+      if (confirm && !confirm.disabled) confirm.click();
+      return !!document.querySelector("#sbDialog[open] #sbPasscodeInput");
+    }, null, { timeout: 15000, polling: 250 });
+    await retry.dispose();
+  }
+  await waitForPasscode(page);
 }
 
 let session = null;
@@ -354,9 +391,13 @@ try {
     await ml.waitFor({ state: "visible", timeout: 15000 });
     await waitForOverrides(page);
     await ml.waitFor({ state: "visible", timeout: 15000 });
-    await page.waitForFunction(() => typeof FAAB_FIREBASE_ENABLED !== "undefined" && FAAB_FIREBASE_ENABLED === true && window.NutSportsbook.getCombinedAvailableFaab("owner_alpha") === 190, null, { timeout: 15000 });
+    await page.waitForFunction(() => typeof FAAB_FIREBASE_ENABLED !== "undefined" && FAAB_FIREBASE_ENABLED === true &&
+      window.NutSportsbook.getCombinedAvailableFaab("owner_alpha") === 190 &&
+      [...document.querySelectorAll(".sb-balance b")].some((e) => e.textContent.trim() === "190"), null, { timeout: 15000 });
     await openConfirm(page, ml);
-    await page.locator("#sbPasscodeInput").fill(TEAM_PASS);
+    const mlPasscode = await waitForPasscode(page);
+    assert.equal(await mlPasscode.inputValue(), "", "a new confirmation must ask for the passcode again");
+    await mlPasscode.fill(TEAM_PASS);
     const resp = page.waitForResponse((r) => r.url().endsWith("/placeBets") && r.request().method() === "POST", { timeout: 10000 });
     resp.catch(() => {});
     {
@@ -544,11 +585,20 @@ try {
     try {
       await openConfirm(page, pick);
       await page.locator("#sbPasscodeInput").fill(TEAM_PASS);
+      await page.evaluate(() => {
+        const toast = document.getElementById("bettingToast");
+        if (toast) { toast.textContent = ""; toast.classList.remove("show"); }
+      });
       await scheduleRef.set({ seasons: { "2026": { "16": Date.now() - 86400000, "17": Date.now() - 1000 } } });
       const r = await submitDialog(page);
       assert.equal(r.status, 400, JSON.stringify(r.data));
       assert.equal(r.data.reason, "betting_locked");
       await page.waitForFunction(() => document.getElementById("sbDialogErr")?.textContent === "Betting is locked for this week");
+      await page.waitForFunction(() => {
+        const toast = document.getElementById("bettingToast");
+        return !!toast && toast.classList.contains("show") && toast.textContent === "Betting is locked for this week";
+      }, null, { timeout: 10000 });
+      assert.equal(await page.locator("#bettingToast").textContent(), await page.locator("#sbDialogErr").textContent());
       assert.equal(await page.locator("#sbDialog").evaluate((d) => d.open), true);
       assert.deepEqual(await ledger(), before);
 
