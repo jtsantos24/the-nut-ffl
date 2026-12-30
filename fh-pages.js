@@ -761,7 +761,130 @@
   // =========================================================================
   let tradeTab = "ideas";
   let tradeMgrA = null, tradeMgrB = null;
-  const tradeGive = new Set(), tradeGet = new Set();
+  const tradeGive = new Set(), tradeGet = new Set(); // player ids, or "pick:<year>:<round>:<originalRosterId>"
+  // "dynasty" = Trade Value (market + production, 2024–26); "weighted" = weighted PPG 2024–26; "total26" = 2026 season total
+  let tradeMetric = "dynasty";
+  let tvData = null;        // seasonsData from NutTradeValues
+  let tvState = "idle";     // idle | loading | ready | error
+  let dyn = null;           // dynasty model context from NutDynasty
+  let dynState = "idle";    // idle | loading | ready | error
+
+  const TV_LABEL = "Trade Value (market + production, 2024–26)";
+
+  function tvRefreshIfVisible() {
+    const page = document.getElementById("ds-page-trades");
+    if (page && page.classList.contains("active")) renderTradesPage();
+  }
+
+  function tvStartLoad(core) {
+    if (!window.NutTradeValues) return;
+    if (tvState === "idle") {
+      tvState = "loading";
+      window.NutTradeValues.loadSeasonsData(core).then(d => {
+        tvData = d; tvState = "ready";
+      }).catch(() => {
+        tvState = "error";
+        if (tradeMetric === "weighted") tradeMetric = "total26";
+      }).then(tvRefreshIfVisible);
+    }
+    if (dynState === "idle" && window.NutDynasty) {
+      dynState = "loading";
+      window.NutDynasty.loadDynasty(core).then(c => {
+        dyn = c; dynState = "ready";
+        if (c.seasonsData && tvState !== "ready") { tvData = c.seasonsData; tvState = "ready"; }
+      }).catch(() => {
+        dynState = "error";
+        if (tradeMetric === "dynasty") tradeMetric = tvState === "error" ? "total26" : "weighted";
+      }).then(tvRefreshIfVisible);
+    }
+  }
+
+  function tvValue(pid) {
+    if (!tvData || !window.NutTradeValues) return null;
+    return window.NutTradeValues.computePlayerValue(pid, tvData, { model: "weightedPpg" });
+  }
+  function dynValue(pid) {
+    if (!dyn) return null;
+    return dyn.values[String(pid)] || null;
+  }
+  function isPickKey(k) { return String(k).indexOf("pick:") === 0; }
+  function pickByKey(k) {
+    if (!dyn || !dyn.owned) return null;
+    const key = String(k).slice(5);
+    return dyn.owned.picks.find(p => p.key === key) || null;
+  }
+  function rosterName(rosterList, rid) {
+    const r = rosterList.find(x => Number(x.rosterId) === Number(rid));
+    return r ? r.username : "Team " + rid;
+  }
+  const ROUND_NAMES = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th" };
+  function pickLabel(p, rosterList) {
+    const via = p.originalRosterId !== p.ownerRosterId ? " (via " + rosterName(rosterList, p.originalRosterId) + ")" : "";
+    const tier = p.basis === "estimated" ? p.tier + ", estimated" : p.basis === "set" ? p.tier + ", slot " + p.slot : p.tier;
+    return p.year + " " + (ROUND_NAMES[p.round] || p.round) + via + " · " + tier;
+  }
+
+  function tvBreakdownTitle(pid) {
+    const parts = [];
+    const d = dynValue(pid);
+    if (d && d.value != null) {
+      parts.push("Trade Value " + fmt(d.value, 0));
+      if (d.market != null) parts.push("Market " + fmt(d.market, 0));
+      if (d.prod != null) parts.push("Production " + fmt(d.prod, 0) + (d.idpRank ? " (defender #" + d.idpRank + ")" : ""));
+      if (d.basis === "blend") parts.push("Production weight " + Math.round(d.wp * 100) + "%");
+      if (d.age != null) parts.push("Age " + fmt(d.age, 1) + " (×" + fmt(d.ageFactor, 2) + ")");
+    }
+    const res = tvValue(pid);
+    if (res && res.value != null) {
+      parts.push(res.seasons.map(r => r.season + ": " + (r.ppg == null ? "no games" :
+        fmt(r.ppg, 1) + " PPG (" + fmt(r.pts, 1) + " pts / " + r.gp + " GP)")).join(" · "));
+    }
+    return parts.join(" | ") || "No data";
+  }
+
+  function marketCreditHtml() {
+    const src = dyn && dyn.market ? dyn.market.source : null;
+    const asOf = dyn && dyn.market && dyn.market.asOf ? " (updated " + esc(String(dyn.market.asOf).slice(0, 10)) + ")" : "";
+    let txt;
+    if (src === "statsguy" || src === "snapshot") {
+      txt = 'Market values' + (src === "snapshot" ? " from a saved snapshot" : "") + ' provided by <a href="https://statsguyfantasy.com" target="_blank" rel="noopener">Stats Guy Fantasy</a>' + asOf + '.';
+    } else if (src === "dynastyprocess") {
+      txt = 'Market values from <a href="https://github.com/dynastyprocess/data" target="_blank" rel="noopener">DynastyProcess</a> (GPL-3.0)' + asOf + ', fallback because <a href="https://statsguyfantasy.com" target="_blank" rel="noopener">Stats Guy Fantasy</a> was unavailable.';
+    } else if (src === "none") {
+      txt = 'Market values unavailable; Trade Value uses league production only.';
+    } else {
+      txt = 'Market values by <a href="https://statsguyfantasy.com" target="_blank" rel="noopener">Stats Guy Fantasy</a>.';
+    }
+    return '<p class="tv-credit">' + txt + '</p>';
+  }
+
+  function tvControlsHtml() {
+    const dynReady = dynState === "ready";
+    const ppgReady = tvState === "ready";
+    const loading = dynState === "loading" || dynState === "idle" || tvState === "loading" || tvState === "idle";
+    let status = "";
+    if (loading) status = '<span class="tv-status" role="status">Loading market values and 2024–26 stats…</span>';
+    else if (dynState === "error") status = '<span class="tv-status tv-err" role="status">Trade Value unavailable right now.</span>';
+    else if (tvState === "error") status = '<span class="tv-status tv-err" role="status">Career stats unavailable, showing 2026 totals.</span>';
+    const btn = (key, label, enabled) => '<button type="button" class="ds-rb-chtab' + (tradeMetric === key ? ' active' : '') + '" data-tvmetric="' + key + '"' + (enabled ? '' : ' disabled') + '>' + label + '</button>';
+    return '<article class="ds-card tv-controls" style="margin-bottom:14px">' +
+      '<div class="tv-controls-row">' +
+        '<div><div class="tv-label">' + esc(TV_LABEL) + '</div>' + status + '</div>' +
+        '<div class="tv-toggle" role="group" aria-label="Value shown">' +
+          btn("dynasty", "Trade Value", dynReady) +
+          btn("weighted", "Weighted PPG 2024–26", ppgReady) +
+          btn("total26", "2026 Total", true) +
+        '</div>' +
+      '</div>' +
+      '<details class="tv-how"><summary>How values work</summary>' +
+        '<p><b>Trade Value</b> (0–10,000) blends two things. <b>Market</b>: dynasty values from Stats Guy Fantasy for superflex, half-PPR, 4-point passing TDs, covering offense, IDP and picks on one scale, rescaled so the top player is 10,000. <b>Production</b>: each NFL game is scored with this league\'s scoring settings, and points per game are blended <b>2026 × 50% + 2025 × 30% + 2024 × 20%</b> (rescaled if a player missed a season; only games he played count). That PPG is compared with replacement level and the elite level at his position, adjusted for age with a position age curve, and put on the same 0–10,000 scale. Defenders are ranked together and placed against offensive values, with the best defender starting around the 55th offensive player.</p>' +
+        '<p>The blend is <b>Value = (1 − wp) × Market + wp × Production</b>, where wp = 0.35 × games ÷ (games + 6), so production counts for at most 35%. Rookies or players without recent games use the market value; players without a market value use production only.</p>' +
+        '<p><b>Picks</b> use the market pick values. Under Article VI the slot comes from the team that originally owned the pick: the Loser-bracket winner picks 1st and the champion picks 12th. For the next draft the slot is estimated from the standings and playoff results (shown as "estimated"); later years use the Mid value. Picks count in the give/get totals.</p>' +
+        '<p>The <b>Weighted PPG 2024–26</b> and <b>2026 Total</b> views stay available for comparison. 2026 Total is the old value: total 2026 points while on a league roster.</p>' +
+      '</details>' +
+      marketCreditHtml() +
+    '</article>';
+  }
 
   async function renderTradesPage() {
     const mount = document.getElementById("dsTradesMount");
@@ -772,11 +895,12 @@
     const txData = await NR.NutArchive.loadTransactions();
     const s = core.seasons[core.seasons.length - 1];
     const rosterList = Object.values(s.rosters);
+    tvStartLoad(core);
 
     if (!tradeMgrA) tradeMgrA = rosterList[0].ownerId;
     if (!tradeMgrB || tradeMgrB === tradeMgrA) tradeMgrB = (rosterList[1] || rosterList[0]).ownerId;
 
-    // Compute 2026 season points per player as live value proxy
+    // Compute 2026 season points per player as live value proxy (kept for comparison)
     const pts26 = {};
     s.weeks.forEach(wk => {
       wk.entries.forEach(e => {
@@ -785,6 +909,35 @@
       });
     });
 
+    const mode = tradeMetric === "dynasty" && dynState === "ready" ? "dynasty"
+      : tradeMetric === "total26" || (tvState === "error" && dynState !== "ready") ? "total26"
+      : tvState === "ready" ? "weighted" : "loading";
+    const metricName = mode === "dynasty" ? "Trade Value" : mode === "weighted" ? "Weighted PPG" : mode === "total26" ? "2026 Total" : "Trade Value";
+    const dec = mode === "weighted" ? 1 : 0;
+
+    const ppgOf = pid => { const r = tvValue(pid); return r && r.value != null ? r.value : null; };
+    const dvOf = pid => { const d = dynValue(pid); return d && d.value != null ? d.value : null; };
+    const ppgText = pid => tvState !== "ready" ? (tvState === "error" ? "—" : "…") : (ppgOf(pid) == null ? "—" : fmt(ppgOf(pid), 1));
+    const dvText = pid => dynState !== "ready" ? (dynState === "error" ? "—" : "…") : (dvOf(pid) == null ? "—" : fmt(dvOf(pid), 0));
+
+    // Sort key for the current view
+    const sortOf = pid => {
+      if (mode === "dynasty") { const v = dvOf(pid); return v == null ? -1 : v; }
+      if (mode === "weighted") { const v = ppgOf(pid); return v == null ? -1 : v; }
+      return pts26[pid] || 0;
+    };
+    // Asset value for builder sums (players and picks)
+    const assetValue = key => {
+      if (isPickKey(key)) {
+        if (mode !== "dynasty") return 0; // picks have no PPG or 2026 points
+        const p = pickByKey(key);
+        return p ? Number(p.value || 0) : 0;
+      }
+      if (mode === "dynasty") return dvOf(key) || 0;
+      if (mode === "weighted") return ppgOf(key) || 0;
+      return pts26[key] || 0;
+    };
+
     // Most traded players across 2023–2026
     const tradedCnt = {};
     txData.all.forEach(tx => {
@@ -792,21 +945,64 @@
       Object.keys(tx.adds || {}).forEach(pid => { tradedCnt[pid] = (tradedCnt[pid] || 0) + 1; });
     });
     const mostTraded = Object.keys(tradedCnt).map(pid => ({
-      info: NR.getPlayerInfo(core.players, pid), cnt: tradedCnt[pid], pts: pts26[pid] || 0
+      pid, info: NR.getPlayerInfo(core.players, pid), cnt: tradedCnt[pid], pts: pts26[pid] || 0
     })).sort((a, b) => b.cnt - a.cnt || b.pts - a.pts).slice(0, 12);
 
     let bodyHtml = "";
     if (tradeTab === "ideas") {
       const rA = rosterList.find(r => r.ownerId === tradeMgrA) || rosterList[0];
       const rB = rosterList.find(r => r.ownerId === tradeMgrB) || rosterList[1];
-      const listRoster = (r, set, side) => (r.players || []).map(pid => ({ pid, info: NR.getPlayerInfo(core.players, pid), val: Math.round(pts26[pid] || 0) }))
-        .sort((a, b) => b.val - a.val).slice(0, 22)
-        .map(p => '<button type="button" class="ds-trade-pbtn' + (set.has(p.pid) ? ' active' : '') + '" data-tside="' + side + '" data-tpid="' + p.pid + '"><span><b>' + esc(p.info.name) + '</b> <small>' + esc(p.info.pos) + '</small></span><b>' + p.val + ' val</b></button>').join("");
+      const groupOf = pid => window.NutDynasty ? window.NutDynasty.posGroup(core.players[pid]) : null;
+      const playerBtn = (pid, set, side) => {
+        const info = NR.getPlayerInfo(core.players, pid);
+        return '<button type="button" class="ds-trade-pbtn' + (set.has(pid) ? ' active' : '') + '" data-tside="' + side + '" data-tpid="' + esc(pid) + '" title="' + esc(tvBreakdownTitle(pid)) + '">' +
+          '<span><b>' + esc(info.name) + '</b> <small>' + esc(info.pos) + '</small></span>' +
+          '<span class="tv-vals tv-3"><b class="' + (mode === "dynasty" ? "tv-main" : "") + '">' + dvText(pid) + ' <small>TV</small></b>' +
+          '<small class="tv-sub' + (mode === "weighted" ? " tv-main" : "") + '">' + ppgText(pid) + ' PPG</small>' +
+          '<small class="tv-sub' + (mode === "total26" ? " tv-main" : "") + '">' + fmt(Math.round(pts26[pid] || 0), 0) + ' \'26</small></span></button>';
+      };
+      const pickBtn = (p, set, side) => {
+        const key = "pick:" + p.key;
+        return '<button type="button" class="ds-trade-pbtn tv-pick' + (set.has(key) ? ' active' : '') + '" data-tside="' + side + '" data-tpid="' + esc(key) + '">' +
+          '<span><b>' + esc(p.year + " " + (ROUND_NAMES[p.round] || p.round)) + '</b>' + (p.originalRosterId !== p.ownerRosterId ? ' <small>via ' + esc(rosterName(rosterList, p.originalRosterId)) + '</small>' : '') +
+          ' <small class="tv-tier">' + esc(p.basis === "estimated" ? p.tier + ", estimated" : p.basis === "set" ? p.tier + ", slot " + p.slot : p.tier) + '</small></span>' +
+          '<span class="tv-vals"><b class="' + (mode === "dynasty" ? "tv-main" : "") + '">' + (dynState === "ready" ? fmt(p.value, 0) : "…") + ' <small>TV</small></b></span></button>';
+      };
+      const listRoster = (r, set, side) => {
+        const players = (r.players || []).map(pid => ({ pid, m: sortOf(pid), t26: pts26[pid] || 0 }))
+          .sort((a, b) => b.m - a.m || b.t26 - a.t26).slice(0, 30)
+          .map(p => playerBtn(p.pid, set, side)).join("");
+        let picksHtml = "";
+        if (dynState === "ready") {
+          if (dyn.owned) {
+            const picks = dyn.owned.picks.filter(p => p.ownerRosterId === Number(r.rosterId))
+              .sort((a, b) => a.year - b.year || a.round - b.round || a.originalRosterId - b.originalRosterId);
+            picksHtml = '<div class="tv-pickhead">Draft picks (' + picks.length + ')</div>' +
+              (picks.map(p => pickBtn(p, set, side)).join("") || '<p class="tv-sub">No picks owned.</p>');
+          } else {
+            picksHtml = '<div class="tv-pickhead">Draft picks</div><p class="tv-status tv-err">Pick ownership could not be loaded from Sleeper, so picks are disabled for now.</p>';
+          }
+        } else if (dynState !== "error") {
+          picksHtml = '<div class="tv-pickhead">Draft picks</div><p class="tv-sub">Loading picks…</p>';
+        }
+        return picksHtml + players;
+      };
 
-      let giveSum = 0, getSum = 0;
-      tradeGive.forEach(pid => { giveSum += Math.round(pts26[pid] || 0); });
-      tradeGet.forEach(pid => { getSum += Math.round(pts26[pid] || 0); });
-      const diff = getSum - giveSum;
+      let giveSum = 0, getSum = 0, give26 = 0, get26 = 0, givePpg = 0, getPpg = 0;
+      function sums(set) {
+        let v = 0, t = 0, ppg = 0, picks = 0;
+        set.forEach(key => {
+          v += assetValue(key);
+          if (isPickKey(key)) { picks++; return; }
+          t += pts26[key] || 0;
+          ppg += ppgOf(key) || 0;
+        });
+        return { v, t, ppg, picks, n: set.size };
+      }
+      const G = sums(tradeGive), R = sums(tradeGet);
+      const diff = R.v - G.v;
+      const pend = mode === "loading" ? "…" : null;
+      const cnt = x => x.n + (x.picks ? ", incl. " + x.picks + " pick" + (x.picks > 1 ? "s" : "") : "");
 
       bodyHtml =
         '<article class="ds-card" style="margin-bottom:14px">' +
@@ -816,28 +1012,55 @@
             '<button type="button" class="ds-btn ghost" id="dsTradeReset">Clear Selection</button>' +
           '</div>' +
           '<div class="ds-kpi-strip" style="margin-top:12px">' +
-            '<div class="ds-kpi"><span>You Give (' + tradeGive.size + ')</span><b>' + giveSum + '</b></div>' +
-            '<div class="ds-kpi"><span>You Get (' + tradeGet.size + ')</span><b style="color:var(--ds-emerald)">' + getSum + '</b></div>' +
-            '<div class="ds-kpi"><span>Net 2026 Production</span><b style="color:' + (diff >= 0 ? 'var(--ds-emerald)' : '#f87171') + '">' + fmtSigned(diff, 0) + '</b></div>' +
+            '<div class="ds-kpi"><span>You Give (' + cnt(G) + ') · ' + metricName + '</span><b id="tvGiveSum">' + (pend || fmt(G.v, dec)) + '</b><small class="tv-kpi-sub">Weighted PPG sum: ' + fmt(G.ppg, 1) + ' · 2026 total: ' + fmt(Math.round(G.t), 0) + '</small></div>' +
+            '<div class="ds-kpi"><span>You Get (' + cnt(R) + ') · ' + metricName + '</span><b id="tvGetSum" style="color:var(--ds-emerald)">' + (pend || fmt(R.v, dec)) + '</b><small class="tv-kpi-sub">Weighted PPG sum: ' + fmt(R.ppg, 1) + ' · 2026 total: ' + fmt(Math.round(R.t), 0) + '</small></div>' +
+            '<div class="ds-kpi"><span>Net · ' + metricName + '</span><b id="tvNetSum" style="color:' + (diff >= 0 ? 'var(--ds-emerald)' : '#f87171') + '">' + (pend || fmtSigned(diff, dec)) + '</b><small class="tv-kpi-sub">2026 total net: ' + fmtSigned(Math.round(R.t - G.t), 0) + '</small></div>' +
           '</div>' +
+          '<p class="tv-caption">Sorted by ' + metricName + '. Each player shows Trade Value (TV), weighted PPG and 2026 total.' + (mode !== "dynasty" ? ' Picks only count in the Trade Value view.' : '') + '</p>' +
         '</article>' +
         '<div class="ds-grid-2">' +
-          '<article class="ds-card"><div class="ds-chead"><h3>You Give (' + esc(rA.username) + ')</h3></div><div class="ds-trade-plist">' + listRoster(rA, tradeGive, "give") + '</div></article>' +
-          '<article class="ds-card"><div class="ds-chead"><h3>You Get (' + esc(rB.username) + ')</h3></div><div class="ds-trade-plist">' + listRoster(rB, tradeGet, "get") + '</div></article>' +
+          '<article class="ds-card"><div class="ds-chead"><h3>You Give (' + esc(rA.username) + ')</h3></div><div class="ds-trade-plist tv-plist-tall">' + listRoster(rA, tradeGive, "give") + '</div></article>' +
+          '<article class="ds-card"><div class="ds-chead"><h3>You Get (' + esc(rB.username) + ')</h3></div><div class="ds-trade-plist tv-plist-tall">' + listRoster(rB, tradeGet, "get") + '</div></article>' +
         '</div>';
     } else {
+      const groupOf = pid => window.NutDynasty ? window.NutDynasty.posGroup(core.players[pid]) : (NR.getPlayerInfo(core.players, pid).pos);
+      const universe = new Set(Object.keys(pts26));
+      rosterList.forEach(r => (r.players || []).forEach(pid => universe.add(pid)));
       const topByPos = {};
       ["QB", "RB", "WR", "TE", "LB", "DB", "DL"].forEach(pos => {
-        topByPos[pos] = Object.keys(pts26).map(pid => ({ info: NR.getPlayerInfo(core.players, pid), val: pts26[pid] }))
-          .filter(x => x.info.pos === pos).sort((a, b) => b.val - a.val).slice(0, 6);
+        topByPos[pos] = [...universe].map(pid => ({ pid, info: NR.getPlayerInfo(core.players, pid), t26: pts26[pid] || 0, m: sortOf(pid), g: groupOf(pid) }))
+          .filter(x => x.g === pos).sort((a, b) => b.m - a.m || b.t26 - a.t26).slice(0, 8);
       });
+      const head = '<div class="tv-row tv-row4 tv-head"><span># Player</span><span class="' + (mode === "dynasty" ? 'tv-primary' : '') + '">Trade Value</span><span class="' + (mode === "weighted" ? 'tv-primary' : '') + '">Wtd PPG</span><span class="' + (mode === "total26" ? 'tv-primary' : '') + '">2026 Total</span></div>';
+      let picksCard = "";
+      if (dynState === "ready" && dyn.owned) {
+        const years = [...new Set(dyn.owned.picks.map(p => p.year))].sort();
+        picksCard = '<article class="ds-card" style="margin-bottom:16px"><div class="ds-chead"><h3>Draft Pick Values</h3><span class="ds-badge">Trade Value</span></div>' +
+          '<div class="tv-pickgrid">' + years.map(y => {
+            const rows = [];
+            for (let rd = 1; rd <= 4; rd++) {
+              const ps = dyn.owned.picks.filter(p => p.year === y && p.round === rd);
+              if (!ps.length) continue;
+              const vals = ps.map(p => p.value);
+              const lo = Math.min(...vals), hi = Math.max(...vals);
+              rows.push('<div class="ds-kv-row"><span>' + (ROUND_NAMES[rd] || rd) + ' round</span><b>' + (lo === hi ? fmt(lo, 0) : fmt(lo, 0) + '–' + fmt(hi, 0)) + '</b></div>');
+            }
+            const basis = dyn.owned.picks.find(p => p.year === y);
+            return '<div class="ds-subcard"><b>' + y + ' picks</b> <span class="tv-sub">' + esc(basis && basis.basis === "estimated" ? "slots estimated" : basis && basis.basis === "set" ? "slots set" : "Mid") + '</span>' + rows.join("") + '</div>';
+          }).join("") + '</div></article>';
+      }
       bodyHtml =
         '<article class="ds-card" style="margin-bottom:16px"><div class="ds-chead"><h3>Most Traded in League History</h3><span class="ds-badge gold">2023–2026</span></div>' +
-          '<div class="ds-rb-grid">' + mostTraded.map(m => '<div class="ds-subcard"><b>' + esc(m.info.name) + '</b> <span class="ds-badge">' + esc(m.info.pos) + '</span><div style="color:var(--ds-gold);font-weight:800;margin-top:4px">' + m.cnt + ' trades</div></div>').join("") + '</div>' +
-        '</article>' +
+          '<div class="ds-rb-grid">' + mostTraded.map(m => '<div class="ds-subcard"><b>' + esc(m.info.name) + '</b> <span class="ds-badge">' + esc(m.info.pos) + '</span><div style="color:var(--ds-gold);font-weight:800;margin-top:4px">' + m.cnt + ' trades</div><div class="tv-sub">' + dvText(m.pid) + ' TV · ' + ppgText(m.pid) + ' wtd PPG · ' + fmt(m.pts, 1) + ' 2026 pts</div></div>').join("") + '</div>' +
+        '</article>' + picksCard +
         '<div class="ds-grid-2">' +
-          Object.keys(topByPos).map(pos => '<article class="ds-card"><div class="ds-chead"><h3>' + pos + ' Trade Values</h3><span class="ds-badge">2026 Pts</span></div>' +
-            topByPos[pos].map((p, i) => '<div class="ds-kv-row"><span>' + (i + 1) + '. <b>' + esc(p.info.name) + '</b></span><b>' + fmt(p.val, 1) + '</b></div>').join("") +
+          Object.keys(topByPos).map(pos => '<article class="ds-card"><div class="ds-chead"><h3>' + pos + ' Trade Values</h3><span class="ds-badge">' + metricName + '</span></div>' + head +
+            topByPos[pos].map((p, i) => {
+              return '<div class="tv-row tv-row4" title="' + esc(tvBreakdownTitle(p.pid)) + '"><span>' + (i + 1) + '. <b>' + esc(p.info.name) + '</b></span>' +
+                '<span class="' + (mode === "dynasty" ? 'tv-primary' : 'tv-secondary') + '">' + dvText(p.pid) + '</span>' +
+                '<span class="' + (mode === "weighted" ? 'tv-primary' : 'tv-secondary') + '">' + ppgText(p.pid) + '</span>' +
+                '<span class="' + (mode === "total26" ? 'tv-primary' : 'tv-secondary') + '">' + fmt(p.t26, 1) + '</span></div>';
+            }).join("") +
           '</article>').join("") +
         '</div>';
     }
@@ -846,15 +1069,17 @@
       '<div class="ds-rb-chtabs" style="margin-bottom:14px">' +
         '<button type="button" class="ds-rb-chtab' + (tradeTab === "ideas" ? ' active' : '') + '" data-trtab="ideas">Trade Ideas (Builder)</button>' +
         '<button type="button" class="ds-rb-chtab' + (tradeTab === "values" ? ' active' : '') + '" data-trtab="values">Trade Values &amp; Most Traded</button>' +
-      '</div>' + bodyHtml;
+      '</div>' + tvControlsHtml() + bodyHtml;
 
     mount.querySelectorAll("[data-trtab]").forEach(b => b.addEventListener("click", () => { tradeTab = b.dataset.trtab; renderTradesPage(); }));
-    document.getElementById("dsTradeA")?.addEventListener("change", e => { tradeMgrA = e.target.value; tradeGive.clear(); renderTradesPage(); });
-    document.getElementById("dsTradeB")?.addEventListener("change", e => { tradeMgrB = e.target.value; tradeGet.clear(); renderTradesPage(); });
+    mount.querySelectorAll("[data-tvmetric]").forEach(b => b.addEventListener("click", () => { tradeMetric = b.dataset.tvmetric; renderTradesPage(); }));
+    document.getElementById("dsTradeA")?.addEventListener("change", e => { tradeMgrA = e.target.value; tradeGive.clear(); tradeGet.clear(); renderTradesPage(); });
+    document.getElementById("dsTradeB")?.addEventListener("change", e => { tradeMgrB = e.target.value; tradeGive.clear(); tradeGet.clear(); renderTradesPage(); });
     document.getElementById("dsTradeReset")?.addEventListener("click", () => { tradeGive.clear(); tradeGet.clear(); renderTradesPage(); });
     mount.querySelectorAll("[data-tpid]").forEach(b => b.addEventListener("click", () => {
       const set = b.dataset.tside === "give" ? tradeGive : tradeGet;
-      if (set.has(b.dataset.tpid)) set.delete(b.dataset.tpid); else set.add(b.dataset.tpid);
+      const k = b.dataset.tpid;
+      if (set.has(k)) set.delete(k); else set.add(k);
       renderTradesPage();
     }));
   }
