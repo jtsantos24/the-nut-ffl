@@ -292,7 +292,7 @@ function render(force=false){
    const live=W.some(w=>w.status==="live");
    let lb=leaderboard();
    if(live)lb=lb.replace("Same totals as Weekly Bonus Total in the Ledger.","Only final weeks are counted here.");
-   body='<div id="nb-bonusview"><div class="topgrid">'+spotlight()+summary()+'</div><div class="mobiletabs"><div class="segment" role="tablist" aria-label="Bonus views"><button type="button" role="tab" id="nb-tab-season" aria-controls="nb-season" aria-selected="'+(state.tab==="season")+'" aria-pressed="'+(state.tab==="season")+'" tabindex="'+(state.tab==="season"?0:-1)+'" data-nb="tab" data-tab="season">Season</button><button type="button" role="tab" id="nb-tab-leaderboard" aria-controls="nb-leaderboard" aria-selected="'+(state.tab==="leaderboard")+'" aria-pressed="'+(state.tab==="leaderboard")+'" tabindex="'+(state.tab==="leaderboard"?0:-1)+'" data-nb="tab" data-tab="leaderboard">Leaderboard</button></div></div><section id="nb-season"><div class="sectionhead"><div><h2 id="nb-resultsTitle" tabindex="-1">2026 season results</h2><p>Select a week to see the top three and how it was decided.</p></div><div class="filters"><span class="legend"><i></i>Your wins</span><div class="segment"><button type="button" data-nb="filter" data-filter="all" aria-pressed="'+(!state.filter)+'">All weeks</button><button type="button" data-nb="filter" data-filter="mine" aria-pressed="'+state.filter+'">My wins</button></div></div></div><div class="grid">'+(visible.length?visible.map(w=>tile(w.week)).join(""):'<p class="note">No wins yet.</p>')+'</div><div class="dateline"><span>Data: Sleeper'+(time?" · Last refreshed "+esc(time)+" PT":"")+'</span><span class="legend mobilelegend"><i></i>Gold bar marks your wins</span></div></section><div class="lowergrid"><div class="stack"><section class="nb-panel detail" id="nb-detail" aria-labelledby="nb-detailTitle">'+detail(state.selected)+"</section>"+personal()+"</div>"+lb+"</div>"+rules()+"</div>";
+   body='<div id="nb-bonusview"><div class="topgrid">'+spotlight()+summary()+'</div><div id="nb-tabs-spacer" aria-hidden="true"></div><div class="mobiletabs"><div class="segment" role="tablist" aria-label="Bonus views"><button type="button" role="tab" id="nb-tab-season" aria-controls="nb-season" aria-selected="'+(state.tab==="season")+'" aria-pressed="'+(state.tab==="season")+'" tabindex="'+(state.tab==="season"?0:-1)+'" data-nb="tab" data-tab="season">Season</button><button type="button" role="tab" id="nb-tab-leaderboard" aria-controls="nb-leaderboard" aria-selected="'+(state.tab==="leaderboard")+'" aria-pressed="'+(state.tab==="leaderboard")+'" tabindex="'+(state.tab==="leaderboard"?0:-1)+'" data-nb="tab" data-tab="leaderboard">Leaderboard</button></div></div><section id="nb-season"><div class="sectionhead"><div><h2 id="nb-resultsTitle" tabindex="-1">2026 season results</h2><p>Select a week to see the top three and how it was decided.</p></div><div class="filters"><span class="legend"><i></i>Your wins</span><div class="segment"><button type="button" data-nb="filter" data-filter="all" aria-pressed="'+(!state.filter)+'">All weeks</button><button type="button" data-nb="filter" data-filter="mine" aria-pressed="'+state.filter+'">My wins</button></div></div></div><div class="grid">'+(visible.length?visible.map(w=>tile(w.week)).join(""):'<p class="note">No wins yet.</p>')+'</div><div class="dateline"><span>Data: Sleeper'+(time?" · Last refreshed "+esc(time)+" PT":"")+'</span><span class="legend mobilelegend"><i></i>Gold bar marks your wins</span></div></section><div class="lowergrid"><div class="stack"><section class="nb-panel detail" id="nb-detail" aria-labelledby="nb-detailTitle">'+detail(state.selected)+"</section>"+personal()+"</div>"+lb+"</div>"+rules()+"</div>";
  }else{
    const failed=RIVALRY_HISTORY==="error"||window.nutBonusLoadFailed;
    body='<div class="state-message" role="status">'+(failed?"Bonus results are unavailable right now. Reload the page to try again.":"Loading bonus results from Sleeper…")+"</div>";
@@ -328,7 +328,7 @@ function render(force=false){
      if(dKey){const f=[...dialog.querySelectorAll("[data-nb]")].find(x=>keyOf(x)===dKey);f?.focus({preventScroll:true});}
    }
  }
- if(focusKey){const f=[...content.querySelectorAll("[data-nb],[data-nb-nav],details>summary]")].find(x=>keyOf(x)===focusKey);f?.focus({preventScroll:true});}
+ if(focusKey){const f=[...content.querySelectorAll("[data-nb],[data-nb-nav],details>summary")].find(x=>keyOf(x)===focusKey);f?.focus({preventScroll:true});}
  updateOffsets();
  requestAnimationFrame(updatePinned);
 }
@@ -372,13 +372,13 @@ dialog.addEventListener("touchstart",e=>{touchY=dialog.scrollTop===0?e.touches[0
 dialog.addEventListener("touchend",e=>{if(touchY!==null&&e.changedTouches[0].clientY-touchY>100)closeDialog();touchY=null;},{passive:true});
 
 function setTab(tab){
+ const wasPinned=$(".mobiletabs")?.classList.contains("is-pinned");
  state.tab=tab;render();
- const tabs=$(".mobiletabs");
- if(tabs){
-   const head=document.querySelector(".ds-mobilehead");
-   const offset=head&&getComputedStyle(head).display!=="none"?head.getBoundingClientRect().height:0;
-   const abs=tabs.getBoundingClientRect().top+scrollY-offset;
-   if(scrollY>abs)scrollTo({top:abs,behavior:"instant"});
+ updatePinned();
+ const spacer=$("#nb-tabs-spacer");
+ if(wasPinned&&spacer){
+   scrollTo({top:Math.max(0,scrollY+spacer.getBoundingClientRect().top),behavior:"instant"});
+   updatePinned();
  }
 }
 root.addEventListener("click",e=>{
@@ -425,7 +425,32 @@ function updateOffsets(){
  const bar=document.querySelector(".ds-tabbar");
  if(bar&&getComputedStyle(bar).display!=="none")root.style.setProperty("--nb-bottom",Math.round(bar.getBoundingClientRect().height)+"px");
 }
+function updateSticky(){
+ const tabs=$(".mobiletabs"),spacer=$("#nb-tabs-spacer");
+ if(!tabs||!spacer)return;
+ const head=document.querySelector(".ds-mobilehead");
+ const hr=head&&head.getClientRects().length?head.getBoundingClientRect():null;
+ const top=hr&&hr.top<=1&&hr.bottom>0?hr.bottom:0;
+ const pinned=tabs.classList.contains("is-pinned");
+ const rr=root.getBoundingClientRect();
+ const natural=pinned?spacer.getBoundingClientRect().top:tabs.getBoundingClientRect().top;
+ const h=tabs.getBoundingClientRect().height;
+ const pin=mobile()&&visibleBonus()&&natural<=top&&rr.bottom>top+h;
+ if(pin){
+   spacer.style.height=h+"px";
+   spacer.style.display="block";
+   tabs.classList.add("is-pinned");
+   tabs.style.left=(rr.left-12)+"px";
+   tabs.style.width=(rr.width+24)+"px";
+   tabs.style.top=top+"px";
+ }else if(pinned){
+   tabs.classList.remove("is-pinned");
+   spacer.style.display="none";
+   tabs.style.left="";tabs.style.width="";tabs.style.top="";
+ }
+}
 function updatePinned(){
+ updateSticky();
  const p=$("#nb-pinned"),row=$("#nb-myLeaderRow");
  if(!row||!mobile()||state.tab!=="leaderboard"||!visibleBonus()||dialog.open){p.classList.remove("show");return;}
  const b=row.getBoundingClientRect(),tabs=$(".mobiletabs").getBoundingClientRect();
@@ -468,6 +493,7 @@ document.addEventListener("click",e=>{
  if(a.getAttribute("aria-current")==="page")return;
  closeDialog();
  window.dsNavigate(target);
+ if(target==="betting"&&location.hash!== "#betting")history.replaceState({ds:true,page:"faab",sub:"faab-book",rb:null},"","#betting");
 });
 function pageChanged(){
  const panel=document.querySelector('#ds-page-faab > .ds-subpanel[data-sub="faab-bonus"]');
