@@ -1034,7 +1034,7 @@
 
     mount.innerHTML =
       '<div class="ds-grid-3">' +
-        '<div class="ds-card"><div class="ds-eyebrow">2026 Trades</div><div style="font-size:28px;font-weight:700;color:var(--ds-gold-hi)">' + tradesCount + '</div><div style="font-size:12px;color:var(--ds-slate)">$2 league tax per trade</div></div>' +
+        '<div class="ds-card"><div class="ds-eyebrow">2026 Trades</div><div style="font-size:28px;font-weight:700;color:var(--ds-gold-hi)">' + tradesCount + '</div><div style="font-size:12px;color:var(--ds-slate)">$2 total league tax per trade (default split: $1 per team)</div></div>' +
         '<div class="ds-card"><div class="ds-eyebrow">Waiver Claims</div><div style="font-size:28px;font-weight:700;color:#4ade80">' + waiversCount + '</div><div style="font-size:12px;color:var(--ds-slate)">$1 league tax per claim</div></div>' +
         '<div class="ds-card"><div class="ds-eyebrow">Free Agent Moves</div><div style="font-size:28px;font-weight:700;color:#fff">' + faCount + '</div><div style="font-size:12px;color:var(--ds-slate)">Live from Sleeper API</div></div>' +
       '</div>' +
