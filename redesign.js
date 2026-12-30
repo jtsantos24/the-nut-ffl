@@ -331,7 +331,20 @@
     const recapPanel = document.getElementById("recapCard")?.closest(".panel") || document.getElementById("recapTitle")?.closest(".panel");
     if (recapPanel) {
       const s = document.getElementById("slot-nutcast-recap");
-      if (s) s.appendChild(recapPanel);
+      if (s) {
+        const details = document.createElement("details");
+        details.className = "ds-card ds-full-recap";
+        details.id = "dsFullRecap";
+        const summary = document.createElement("summary");
+        summary.className = "ds-full-recap-toggle";
+        summary.innerHTML = '<span class="ds-full-recap-labels"><strong class="when-closed">Read full recap</strong><strong class="when-open">Hide full recap</strong><small id="dsFullRecapSub">Written recap of every game</small></span><span class="ds-full-recap-chevron" aria-hidden="true">▾</span>';
+        const body = document.createElement("div");
+        body.className = "ds-full-recap-body";
+        body.appendChild(recapPanel);
+        details.appendChild(summary);
+        details.appendChild(body);
+        s.appendChild(details);
+      }
     }
     moveEl("keyDatesPanel", "slot-timeline-keydates");
 
@@ -1184,7 +1197,7 @@
       ? LAST_RECAP
       : ((typeof LAST_MATCHUPS !== "undefined" && LAST_MATCHUPS && Array.isArray(LAST_MATCHUPS.pairs)) ? LAST_MATCHUPS : { week: ep.week, pairs: [] });
 
-    const recapItems = (pairsSrc.pairs || []).slice(0, 4).map(m => {
+    const recapItems = (pairsSrc.pairs || []).map(m => {
       const a = getTeamByRoster(m.a) || { team: "Team " + m.a };
       const b = getTeamByRoster(m.b) || { team: "Team " + m.b };
       const aPts = typeof m.aPoints === "number" ? m.aPoints : null;
@@ -1240,7 +1253,7 @@
       '</article>' +
       '<div class="ds-grid-2" style="margin-bottom:16px">' +
         '<article class="ds-card">' +
-          '<div class="ds-chead"><h3>The Week ' + esc(pairsSrc.week || ep.week) + ' Ledger</h3><span class="ds-badge gold">RECAP HEADLINES</span></div>' +
+          '<div class="ds-chead"><h3>The Week ' + esc(pairsSrc.week || ep.week) + ' Ledger</h3><span class="ds-badge gold">' + esc((pairsSrc.pairs || []).length + ' GAMES') + '</span></div>' +
           '<div class="ds-ledger-list">' + (recapItems || '<p style="color:var(--ds-slate);margin:0">Loading weekly recap scores…</p>') + '</div>' +
         '</article>' +
         '<article class="ds-card">' +
@@ -1417,20 +1430,31 @@
     // Top bettor by net P/L
     const netByTeam = {};
     wagers.forEach(w => {
-      const k = w.team || w.ownerId || "Unknown";
-      if (!netByTeam[k]) netByTeam[k] = { team: k, net: 0, w: 0, l: 0 };
+      const k = w.ownerId != null ? String(w.ownerId) : (w.team || "Unknown");
+      if (!netByTeam[k]) netByTeam[k] = { ownerId: w.ownerId, team: w.team || "", net: 0, w: 0, l: 0 };
       const amt = Number(w.amount || 0);
       if (w.status === "won") { netByTeam[k].net += amt; netByTeam[k].w++; }
       else if (w.status === "lost") { netByTeam[k].net -= amt; netByTeam[k].l++; }
     });
     const topBettor = Object.values(netByTeam).sort((a, b) => b.net - a.net)[0] || null;
+    if (topBettor) {
+      const owner = topBettor.ownerId != null
+        ? getTeams().find(t => String(t.ownerId) === String(topBettor.ownerId))
+        : null;
+      const member = topBettor.ownerId != null && typeof FAAB_MEMBERS !== "undefined" && FAAB_MEMBERS
+        ? FAAB_MEMBERS[topBettor.ownerId]
+        : null;
+      const readable = v => v && !/^\d{8,}$/.test(String(v).trim()) ? String(v) : "";
+      topBettor.team = (owner && owner.team) || readable(member && member.team) || readable(topBettor.team) || "A manager";
+      topBettor.manager = owner && owner.manager ? owner.manager : "";
+    }
 
     mount.innerHTML =
       '<div class="ds-kpi-grid">' +
         '<div class="ds-kpi-card"><div class="ds-kpi-lbl">AVAILABLE FAAB BANKROLL</div><div class="ds-kpi-val gold">$' + bankroll.toLocaleString() + '</div><div class="ds-kpi-sub">Active franchise balance</div></div>' +
         '<div class="ds-kpi-card"><div class="ds-kpi-lbl">LEAGUE SETTLED SLIPS</div><div class="ds-kpi-val emerald">' + won + '–' + lost + (settled.length ? (' (' + winPct + '%)') : '') + '</div><div class="ds-kpi-sub">' + wagers.length + ' total wagers logged</div></div>' +
         '<div class="ds-kpi-card"><div class="ds-kpi-lbl">TOTAL FAAB STAKED</div><div class="ds-kpi-val">$' + totalStaked.toLocaleString() + '</div><div class="ds-kpi-sub">Shared Firestore sportsbook</div></div>' +
-        '<div class="ds-kpi-card"><div class="ds-kpi-lbl">TOP BETTOR (2026)</div><div class="ds-kpi-val emerald" style="font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(topBettor ? topBettor.team : "Open Race") + '</div><div class="ds-kpi-sub">' + (topBettor ? (topBettor.w + '–' + topBettor.l + ' · ' + (topBettor.net >= 0 ? '+$' : '-$') + Math.abs(topBettor.net) + ' net') : 'Place a wager below') + '</div></div>' +
+        '<div class="ds-kpi-card" id="dsTopBettor"><div class="ds-kpi-lbl">TOP BETTOR (2026)</div><div class="ds-kpi-val emerald" style="font-size:18px;white-space:normal;overflow-wrap:anywhere;line-height:1.2">' + esc(topBettor ? topBettor.team : "Open Race") + '</div><div class="ds-kpi-sub">' + (topBettor ? (topBettor.manager ? esc(topBettor.manager) + ' · ' : '') + (topBettor.w + '–' + topBettor.l + ' · ' + (topBettor.net >= 0 ? '+$' : '-$') + Math.abs(topBettor.net) + ' net') : 'Place a wager below') + '</div></div>' +
       '</div>';
   }
 

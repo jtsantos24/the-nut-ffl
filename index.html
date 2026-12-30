@@ -3668,7 +3668,7 @@ function loadHomeData(){
     })(week).then(function(found){
       if(found){
         const note = found.week < week
-          ? ("Season complete — showing latest played week (Week " + found.week + " Finals, live from Sleeper).")
+          ? ("Showing Week " + found.week + " because Week " + week + " has no pairings yet.")
           : "";
         renderMatchups(found.week, found.pairs, true, note);
       } else {
@@ -5472,7 +5472,7 @@ function maybeComputeGameOfWeek(){
       if(existing){
         GOTW_PICK = existing;
         renderGameOfWeek(existing, week);
-        if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive);
+        if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive, LAST_MATCHUPS.statusNote);
         return;
       }
       // last week's saved matchup isn't part of this week's pairs -- fall through and pick fresh
@@ -5512,7 +5512,7 @@ function maybeComputeGameOfWeek(){
     }
 
     renderGameOfWeek(pick, week);
-    if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive);
+    if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive, LAST_MATCHUPS.statusNote);
   } finally {
     GOTW_COMPUTE_IN_PROGRESS = false;
   }
@@ -6034,7 +6034,7 @@ function loadRivalryHistory(){
     buildAndRenderRecords(results);
     renderSchedule(results);
     maybeComputePowerRankings();
-    if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive);
+    if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive, LAST_MATCHUPS.statusNote);
   }).catch(function(){
     RIVALRY_HISTORY = "error";
     renderRivalry();
@@ -7048,7 +7048,7 @@ function loadLiveData(){
       renderBonusGames();
       renderChampionsThrone();
       renderPlayoffBrackets();
-      if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive);
+      if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive, LAST_MATCHUPS.statusNote);
       if(LAST_RECAP) renderRecap(LAST_RECAP.week, LAST_RECAP.pairs, true);
       maybeComputePowerRankings();
     } else {
@@ -7676,7 +7676,7 @@ function renderPowerLines(finalScores, linesData){
       '<div class="plchart-controls">' +
         '<button class="plchart-play" id="plPlayBtn" aria-label="Play trajectory" type="button">&#9654;</button>' +
         '<div class="plchart-scrubwrap">' +
-          '<input type="range" class="plchart-scrub" id="plScrub" min="0" max="' + (numCols-1) + '" value="' + (numCols-1) + '" step="1">' +
+          '<input type="range" class="plchart-scrub" id="plScrub" aria-label="Power chart week" min="0" max="' + (numCols-1) + '" value="' + (numCols-1) + '" step="1">' +
           '<span class="plchart-scrub-handle">\u{1F3C8}</span>' +
         '</div>' +
         '<span class="plchart-scrub-label"></span>' +
