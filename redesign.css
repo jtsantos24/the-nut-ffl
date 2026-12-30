@@ -1256,3 +1256,610 @@ body > .hero {
     grid-template-columns: 1fr !important;
   }
 }
+
+
+/* ==========================================================================
+   PR3 QA FIXES: OVERFLOW (PR3-7), TAP TARGETS (PR3-4), COMPACT MOBILE (PR3-6),
+   AND DARK SPORTSBOOK RESTYLING FOR 6 PAGES (PR3-5)
+   ========================================================================== */
+
+/* PR3-7: Eliminate real horizontal overflow on Matchups & Recap panels */
+.matchups-hero-panel,
+.recap-hero-panel {
+  left: auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  transform: none !important;
+  box-sizing: border-box !important;
+}
+.ds-main,
+.ds-main-inner,
+.ds-page,
+.ds-card,
+.panel,
+.gotw-panel,
+.rivalry-grid,
+.betting-cards-grid,
+.bracket-section {
+  max-width: 100% !important;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* PR3-4: Accessible >= 44px tap targets across legacy & redesign controls */
+.nutcast-transcript-toggle {
+  min-height: 44px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 8px 14px !important;
+  margin-top: 8px !important;
+  border-radius: 999px !important;
+  border: 1px solid #334155 !important;
+  background: #141c2b !important;
+  color: var(--ds-gold-hi) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  cursor: pointer;
+}
+.nutcast-transcript-toggle:hover {
+  border-color: var(--ds-gold) !important;
+}
+.betting-identity select,
+#bettingIdentitySelect,
+#proposalsIdentitySelect,
+#chatIdentitySelect,
+.ds-select {
+  min-height: 44px !important;
+  padding: 8px 12px !important;
+  font-size: 14px !important;
+  box-sizing: border-box;
+}
+.draft-year-tabs button {
+  min-height: 44px !important;
+  padding: 8px 16px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.draft-search {
+  min-height: 44px !important;
+  padding: 10px 14px !important;
+  box-sizing: border-box;
+}
+.plchart-play {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  font-size: 16px !important;
+}
+.contact-section-links a,
+.contact-email-btn {
+  min-height: 44px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 10px 18px !important;
+}
+
+/* PR3-5: Hide legacy cartoon hero banners replaced by dark sportsbook layouts */
+#slot-matchups-slate .matchups-header-media,
+#slot-matchups-slate .matchup-card,
+#slot-matchups-slate #matchupsStatus,
+#slot-matchups-slate .panel-title,
+#slot-nutcast-recap .recap-header-media,
+#slot-nutcast-recap .recap-hero-panel,
+#slot-timeline-keydates .keydates-header-img {
+  display: none !important;
+}
+#slot-matchups-slate .panel {
+  display: none !important;
+}
+#slot-matchups-gotw .gotw-header-img {
+  opacity: 0.18;
+  filter: saturate(0.75) brightness(0.6);
+}
+#slot-timeline-keydates .panel.keydates-hero-panel {
+  background: var(--ds-card) !important;
+  border: 1px solid var(--ds-line) !important;
+  border-radius: 14px !important;
+  padding: 16px !important;
+}
+#slot-timeline-keydates .keydates-media {
+  position: static !important;
+  aspect-ratio: auto !important;
+  height: auto !important;
+}
+#slot-timeline-keydates .keydates-overlay {
+  position: static !important;
+  inset: auto !important;
+  padding: 0 !important;
+  background: none !important;
+}
+
+/* PR3-5: Nutcast & Ledger Hero + 2-Col Ledger/Archive (Mockup Page 02) */
+.ds-nc-hero-banner {
+  width: 100%;
+  max-height: 230px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--ds-line);
+  background: #0a0e16;
+}
+.ds-nc-hero-banner img {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  object-position: center 25%;
+  display: block;
+}
+.ds-nc-stage-bar {
+  padding: 16px 18px 18px;
+}
+.ds-nc-stage-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ds-ledger-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ds-ledger-item {
+  background: #0f1521;
+  border: 1px solid #243147;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.ds-ledger-item-title {
+  color: #f8fafc;
+  font-weight: 700;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.ds-ledger-item-sub {
+  color: var(--ds-slate);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.ds-ep-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ds-ep-row {
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: 54px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  background: #0f1521;
+  border: 1px solid #243147;
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ds-ep-row:hover {
+  border-color: var(--ds-gold);
+}
+.ds-ep-row.active {
+  background: #10291f;
+  border-color: rgba(34, 197, 94, 0.7);
+}
+.ds-ep-wk {
+  font-weight: 800;
+  font-size: 11.5px;
+  color: var(--ds-gold-hi);
+  letter-spacing: 0.06em;
+}
+.ds-ep-row.active .ds-ep-wk {
+  color: #4ade80;
+}
+.ds-ep-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.ds-ep-dur {
+  font-size: 11.5px;
+  color: var(--ds-slate);
+  font-variant-numeric: tabular-nums;
+}
+
+/* PR3-5: Playoffs Spotlight & Dark Bracket Cards (Mockup Page 04) */
+.ds-playoffs-spotlight {
+  display: grid;
+  grid-template-columns: 72px 1fr 72px;
+  gap: 16px;
+  align-items: center;
+  background: linear-gradient(135deg, #131b2b 0%, #0e1420 100%);
+  border: 1px solid rgba(212, 168, 67, 0.5);
+  border-radius: 14px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+.ds-po-trophy {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+.ds-po-center {
+  min-width: 0;
+}
+.bracket-match {
+  background: #0f1521 !important;
+  border: 1px solid #2b374d !important;
+  border-radius: 10px !important;
+}
+.bracket-team.winner {
+  background: rgba(34, 197, 94, 0.14) !important;
+  color: #4ade80 !important;
+}
+
+/* PR3-5: Matchups Dark Sportsbook 3x2 Scoreboard Grid (Mockup Page 05) */
+.ds-mu-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.ds-mu-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ds-mu-card {
+  background: #111827;
+  border: 1px solid #263248;
+  border-radius: 12px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.ds-mu-card.gotw {
+  border-color: rgba(212, 168, 67, 0.75);
+  box-shadow: 0 0 0 1px rgba(212, 168, 67, 0.25);
+}
+.ds-mu-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ds-slate);
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.ds-mu-card.gotw .ds-mu-head span:first-child {
+  color: var(--ds-gold-hi);
+}
+.ds-mu-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+}
+.ds-mu-row + .ds-mu-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.ds-mu-team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ds-mu-team img {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+}
+.ds-mu-team span {
+  font-size: 13px;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ds-mu-team small {
+  color: var(--ds-slate);
+  font-weight: 500;
+}
+.ds-mu-score {
+  font-size: 16px;
+  font-weight: 800;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.ds-mu-row.lead .ds-mu-team b,
+.ds-mu-row.lead .ds-mu-score {
+  color: #4ade80;
+}
+
+/* PR3-5: 4-Up KPI Grid (FAAB Betting & Timeline) */
+.ds-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ds-kpi-card {
+  background: #111827;
+  border: 1px solid #263248;
+  border-radius: 12px;
+  padding: 14px 16px;
+  min-width: 0;
+}
+.ds-kpi-lbl {
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ds-slate);
+  font-weight: 700;
+}
+.ds-kpi-val {
+  font-size: 24px;
+  font-weight: 800;
+  color: #fff;
+  margin: 4px 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+.ds-kpi-val.gold {
+  color: var(--ds-gold-hi);
+}
+.ds-kpi-val.emerald {
+  color: #4ade80;
+}
+.ds-kpi-sub {
+  font-size: 12px;
+  color: var(--ds-slate);
+}
+
+/* PR3-5: Record Book 6-Chapter Hero (Mockup Page 10) */
+.ds-rec-hero-grid {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 18px;
+  align-items: center;
+}
+.ds-rec-throne {
+  width: 150px;
+  height: 150px;
+  object-fit: cover;
+  object-position: center 20%;
+  border-radius: 12px;
+  border: 1px solid rgba(212, 168, 67, 0.65);
+}
+.ds-rec-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.ds-rec-tile {
+  background: #0f1521;
+  border: 1px solid #243147;
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+.ds-rec-tile-k {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ds-gold);
+  font-weight: 700;
+}
+.ds-rec-tile-v {
+  font-size: 20px;
+  font-weight: 800;
+  color: #4ade80;
+  margin: 2px 0;
+  font-variant-numeric: tabular-nums;
+}
+.ds-rec-tile-who {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ds-rec-tile-sub {
+  font-size: 11px;
+  color: var(--ds-slate);
+  margin-top: 2px;
+}
+
+/* PR3-5: Timeline 4-Column Season Grid (Mockup Page 12) */
+.ds-tl-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.ds-tl-col {
+  background: #111827;
+  border: 1px solid #263248;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ds-tl-col.current {
+  border-color: rgba(34, 197, 94, 0.6);
+}
+.ds-tl-art img {
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
+  object-position: center 25%;
+  display: block;
+}
+.ds-tl-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+.ds-tl-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.ds-tl-head b {
+  font-size: 22px;
+  color: #fff;
+}
+.ds-tl-ev {
+  background: #0f1521;
+  border: 1px solid #222e42;
+  border-radius: 9px;
+  padding: 10px 11px;
+}
+.ds-tl-ev b {
+  display: block;
+  font-size: 12.5px;
+  color: #f8fafc;
+  margin-bottom: 3px;
+}
+.ds-tl-ev p {
+  margin: 0;
+  font-size: 11.8px;
+  color: var(--ds-slate);
+  line-height: 1.4;
+}
+.ds-tl-champ {
+  margin-top: auto;
+  border-radius: 9px;
+  padding: 10px 11px;
+  background: rgba(212, 168, 67, 0.08);
+  border: 1px solid rgba(212, 168, 67, 0.5);
+}
+.ds-tl-champ.emerald {
+  background: rgba(34, 197, 94, 0.09);
+  border-color: rgba(34, 197, 94, 0.55);
+}
+.ds-tl-champ b {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ds-gold-hi);
+  margin-bottom: 3px;
+}
+.ds-tl-champ.emerald b {
+  color: #4ade80;
+}
+.ds-tl-champ p {
+  margin: 0;
+  font-size: 11.8px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+/* Responsive grids + PR3-6 Compact Mobile Topbar */
+@media (max-width: 1120px) {
+  .ds-mu-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ds-tl-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ds-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  /* PR3-6: Compact single-row mobile topbar (~44px instead of 122px) */
+  .ds-topbar {
+    margin-bottom: 10px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+  }
+  .ds-crumb {
+    display: none !important;
+  }
+  .ds-topbar-right {
+    width: 100%;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+    justify-content: space-between;
+  }
+  .ds-topbar-right .ds-chip {
+    min-height: 44px !important;
+    padding: 6px 10px !important;
+    font-size: 12px !important;
+    white-space: nowrap;
+  }
+  #dsTopIdentity {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .ds-chip-prefix {
+    display: none;
+  }
+  .ds-chip-team {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ds-page-head {
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+  }
+  .ds-page-head h2 {
+    font-size: 24px !important;
+  }
+  .ds-rec-hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .ds-rec-throne {
+    width: 100%;
+    height: 140px;
+  }
+  .ds-rec-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ds-playoffs-spotlight {
+    grid-template-columns: 48px 1fr 48px;
+    padding: 12px;
+    gap: 10px;
+  }
+  .ds-po-trophy {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  .ds-mu-grid,
+  .ds-tl-cols,
+  .ds-rec-tiles {
+    grid-template-columns: 1fr !important;
+  }
+  .ds-nc-hero-banner img {
+    height: 160px;
+  }
+}

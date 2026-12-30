@@ -60,6 +60,17 @@
   let weeklyScoresCache = null; // { rosterId: [ {week, pts, oppPts, win} ] }
   let weeklyScoresFetching = false;
   let homeAudioEl = null;
+  let nutcastPageAudioEl = null;
+  let selectedNutcastIdx = 0;
+
+  function resolveEpisodeAudio(ep) {
+    if (!ep) return "";
+    if (ep.audio) return ep.audio;
+    if (ep.audioFile) {
+      return /^https?:|^recaps\//i.test(ep.audioFile) ? ep.audioFile : ("recaps/" + ep.audioFile);
+    }
+    return "";
+  }
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -445,7 +456,8 @@
     }
     if (topId) {
       const signedIn = (typeof FAAB_LOCAL_IDENTITY !== "undefined" && FAAB_LOCAL_IDENTITY);
-      topId.textContent = signedIn ? ("Signed in: " + t.team) : ("Viewing: " + t.team);
+      const prefix = signedIn ? "Signed in: " : "Viewing: ";
+      topId.innerHTML = '<span class="ds-chip-prefix">' + prefix + '</span><span class="ds-chip-team">' + esc(t.team) + '</span>';
     }
   }
 
@@ -665,13 +677,13 @@
     const btn = document.getElementById("dsHomePlayBtn");
     const wave = document.getElementById("dsHomeWave");
     const timeEl = document.getElementById("dsHomeAudioTime");
-    if (!btn || !ep || !ep.audio) return;
+    const src = resolveEpisodeAudio(ep);
+    if (!btn || !src) return;
 
-    const src = ep.audio;
     if (!homeAudioEl || homeAudioEl.getAttribute("data-src") !== src) {
       if (homeAudioEl) { try { homeAudioEl.pause(); } catch (_) {} }
       homeAudioEl = new Audio(src);
-      homeAudioEl.preload = "none";
+      homeAudioEl.preload = "metadata";
       homeAudioEl.setAttribute("data-src", src);
     }
 
@@ -686,7 +698,8 @@
       btn.textContent = homeAudioEl.paused ? "▶" : "❚❚";
       const dur = homeAudioEl.duration || 0;
       const cur = homeAudioEl.currentTime || 0;
-      if (timeEl) timeEl.textContent = fmt(cur) + " / " + (dur ? fmt(dur) : "MP3");
+      const durFallback = (ep && ep.durationLabel) ? ep.durationLabel : "MP3";
+      if (timeEl) timeEl.textContent = fmt(cur) + " / " + (dur ? fmt(dur) : durFallback);
       if (wave && dur > 0) {
         const bars = wave.querySelectorAll("i");
         const activeCount = Math.round((cur / dur) * bars.length);
@@ -695,12 +708,15 @@
     };
 
     homeAudioEl.ontimeupdate = syncUi;
+    homeAudioEl.onplay = syncUi;
+    homeAudioEl.onpause = syncUi;
     homeAudioEl.onended = syncUi;
     homeAudioEl.onloadedmetadata = syncUi;
 
     btn.onclick = () => {
       if (homeAudioEl.paused) {
-        homeAudioEl.play().catch(() => {});
+        const p = homeAudioEl.play();
+        if (p && typeof p.then === "function") p.then(syncUi).catch(syncUi);
       } else {
         homeAudioEl.pause();
       }
@@ -1143,86 +1159,423 @@
   }
 
   // =========================================================================
-  // RENDER: TIMELINE (4-Season Chronological League History)
+  // RENDER: NUTCAST & LEDGER HERO PLAYER + ARCHIVE (Matches Mockup Page 02)
+  // =========================================================================
+  function renderNutcastPage() {
+    const mount = document.getElementById("dsNutcastHero");
+    if (!mount) return;
+    const list = (typeof NUTCAST_MANIFEST !== "undefined" && Array.isArray(NUTCAST_MANIFEST)) ? NUTCAST_MANIFEST : [];
+    if (!list.length) {
+      mount.innerHTML = '<article class="ds-card" style="margin-bottom:16px"><p style="margin:0;color:var(--ds-slate)">Loading Nutcast episodes…</p></article>';
+      return;
+    }
+    if (selectedNutcastIdx >= list.length) selectedNutcastIdx = 0;
+    const ep = list[selectedNutcastIdx];
+    const audioSrc = resolveEpisodeAudio(ep);
+
+    let waveHtml = "";
+    for (let i = 0; i < 64; i++) {
+      const h = Math.min(34, 7 + Math.abs(Math.sin(i * 0.52) * 18 + Math.sin(i * 1.45) * 7));
+      waveHtml += '<i data-i="' + i + '" style="height:' + h.toFixed(1) + 'px"></i>';
+    }
+
+    // Build ledger recap highlights from LAST_RECAP or LAST_MATCHUPS
+    const pairsSrc = (typeof LAST_RECAP !== "undefined" && LAST_RECAP && Array.isArray(LAST_RECAP.pairs) && LAST_RECAP.pairs.length)
+      ? LAST_RECAP
+      : ((typeof LAST_MATCHUPS !== "undefined" && LAST_MATCHUPS && Array.isArray(LAST_MATCHUPS.pairs)) ? LAST_MATCHUPS : { week: ep.week, pairs: [] });
+
+    const recapItems = (pairsSrc.pairs || []).slice(0, 4).map(m => {
+      const a = getTeamByRoster(m.a) || { team: "Team " + m.a };
+      const b = getTeamByRoster(m.b) || { team: "Team " + m.b };
+      const aPts = typeof m.aPoints === "number" ? m.aPoints : null;
+      const bPts = typeof m.bPoints === "number" ? m.bPoints : null;
+      if (aPts !== null && bPts !== null) {
+        const winA = aPts >= bPts;
+        const w = winA ? a : b, l = winA ? b : a;
+        const wp = winA ? aPts : bPts, lp = winA ? bPts : aPts;
+        const margin = (wp - lp).toFixed(2);
+        return '<div class="ds-ledger-item">' +
+          '<div class="ds-ledger-item-title">' + esc(w.team) + ' (' + wp.toFixed(2) + ') defeats ' + esc(l.team) + ' (' + lp.toFixed(2) + ')</div>' +
+          '<div class="ds-ledger-item-sub">Margin: +' + margin + ' pts · Week ' + (pairsSrc.week || ep.week) + ' Sleeper Final</div>' +
+        '</div>';
+      }
+      return '<div class="ds-ledger-item">' +
+        '<div class="ds-ledger-item-title">' + esc(a.team) + ' vs ' + esc(b.team) + '</div>' +
+        '<div class="ds-ledger-item-sub">Week ' + (pairsSrc.week || ep.week) + ' Matchup</div>' +
+      '</div>';
+    }).join("");
+
+    const archiveRows = list.slice(0, 10).map((item, idx) =>
+      '<button type="button" class="ds-ep-row' + (idx === selectedNutcastIdx ? ' active' : '') + '" data-ep-idx="' + idx + '">' +
+        '<span class="ds-ep-wk">WK ' + esc(item.week) + '</span>' +
+        '<span class="ds-ep-title">' + esc(item.title || ("Week " + item.week + " Recap")) + '</span>' +
+        '<span class="ds-ep-dur">' + esc(item.durationLabel || "MP3") + '</span>' +
+      '</button>'
+    ).join("");
+
+    mount.innerHTML =
+      '<article class="ds-card ds-nutcast-stage-card" style="padding:0;overflow:hidden;margin-bottom:16px">' +
+        '<div class="ds-nc-hero-banner">' +
+          '<picture>' +
+            '<source media="(max-width:600px)" srcset="nutcast-banner-mobile.webp">' +
+            '<img src="nutcast-banner-desk.webp" alt="The Nutcast Studio Banner">' +
+          '</picture>' +
+        '</div>' +
+        '<div class="ds-nc-stage-bar">' +
+          '<div class="ds-nc-stage-top">' +
+            '<div>' +
+              '<div class="ds-eyebrow" style="margin:0">THE NUTCAST · WEEK ' + esc(ep.week) + ' · ' + esc(ep.season || "2026") + '</div>' +
+              '<h3 class="ds-serif" style="margin:4px 0 0;font-size:22px;color:#fff">' + esc(ep.title || ("Week " + ep.week + " Recap")) + '</h3>' +
+            '</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<button type="button" class="ds-btn emerald" id="dsNutcastPagePlayBtn">▶ Play Episode</button>' +
+              (audioSrc ? '<a class="ds-btn ghost" href="' + esc(audioSrc) + '" download>Download MP3</a>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="ds-nc-controls" style="margin-top:12px">' +
+            '<div class="ds-bars" id="dsNutcastPageWave" title="Seek episode">' + waveHtml + '</div>' +
+            '<span id="dsNutcastPageTime" style="font-size:12px;color:var(--ds-slate);white-space:nowrap;min-width:74px;text-align:right">0:00 / ' + esc(ep.durationLabel || "MP3") + '</span>' +
+          '</div>' +
+        '</div>' +
+      '</article>' +
+      '<div class="ds-grid-2" style="margin-bottom:16px">' +
+        '<article class="ds-card">' +
+          '<div class="ds-chead"><h3>The Week ' + esc(pairsSrc.week || ep.week) + ' Ledger</h3><span class="ds-badge gold">RECAP HEADLINES</span></div>' +
+          '<div class="ds-ledger-list">' + (recapItems || '<p style="color:var(--ds-slate);margin:0">Loading weekly recap scores…</p>') + '</div>' +
+        '</article>' +
+        '<article class="ds-card">' +
+          '<div class="ds-chead"><h3>' + esc(ep.season || "2026") + ' Episode Archive</h3><span class="ds-badge">' + list.length + ' Episodes</span></div>' +
+          '<div class="ds-ep-list">' + archiveRows + '</div>' +
+        '</article>' +
+      '</div>';
+
+    // Wire episode switcher
+    mount.querySelectorAll(".ds-ep-row[data-ep-idx]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedNutcastIdx = Number(btn.getAttribute("data-ep-idx") || 0);
+        renderNutcastPage();
+        const pBtn = document.getElementById("dsNutcastPagePlayBtn");
+        if (pBtn) pBtn.click();
+      });
+    });
+
+    // Wire page audio player
+    const playBtn = document.getElementById("dsNutcastPagePlayBtn");
+    const wave = document.getElementById("dsNutcastPageWave");
+    const timeEl = document.getElementById("dsNutcastPageTime");
+    if (playBtn && audioSrc) {
+      if (!nutcastPageAudioEl || nutcastPageAudioEl.getAttribute("data-src") !== audioSrc) {
+        if (nutcastPageAudioEl) { try { nutcastPageAudioEl.pause(); } catch (_) {} }
+        nutcastPageAudioEl = new Audio(audioSrc);
+        nutcastPageAudioEl.preload = "metadata";
+        nutcastPageAudioEl.setAttribute("data-src", audioSrc);
+      }
+      const fmt = s => {
+        if (!isFinite(s)) return "0:00";
+        const m = Math.floor(s / 60);
+        const sec = Math.floor(s % 60);
+        return m + ":" + (sec < 10 ? "0" : "") + sec;
+      };
+      const syncUi = () => {
+        playBtn.textContent = nutcastPageAudioEl.paused ? "▶ Play Episode" : "❚❚ Pause Episode";
+        const dur = nutcastPageAudioEl.duration || 0;
+        const cur = nutcastPageAudioEl.currentTime || 0;
+        if (timeEl) timeEl.textContent = fmt(cur) + " / " + (dur ? fmt(dur) : (ep.durationLabel || "MP3"));
+        if (wave && dur > 0) {
+          const bars = wave.querySelectorAll("i");
+          const activeCount = Math.round((cur / dur) * bars.length);
+          bars.forEach((b, i) => b.classList.toggle("on", i < activeCount));
+        }
+      };
+      nutcastPageAudioEl.ontimeupdate = syncUi;
+      nutcastPageAudioEl.onplay = syncUi;
+      nutcastPageAudioEl.onpause = syncUi;
+      nutcastPageAudioEl.onended = syncUi;
+      nutcastPageAudioEl.onloadedmetadata = syncUi;
+      playBtn.onclick = () => {
+        if (nutcastPageAudioEl.paused) {
+          const p = nutcastPageAudioEl.play();
+          if (p && typeof p.then === "function") p.then(syncUi).catch(syncUi);
+        } else {
+          nutcastPageAudioEl.pause();
+        }
+        syncUi();
+      };
+      if (wave) {
+        wave.onclick = e => {
+          if (!nutcastPageAudioEl.duration) return;
+          const rect = wave.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+          nutcastPageAudioEl.currentTime = ratio * nutcastPageAudioEl.duration;
+          syncUi();
+        };
+      }
+      syncUi();
+    }
+  }
+
+  // =========================================================================
+  // RENDER: PLAYOFFS CHAMPIONSHIP SPOTLIGHT (Matches Mockup Page 04)
+  // =========================================================================
+  function renderPlayoffsHero() {
+    const mount = document.getElementById("dsPlayoffsHero");
+    if (!mount) return;
+    const { rows } = computeAdvancedMetrics();
+    const s1 = rows[0] ? rows[0].team.team : "#1 Seed";
+    const s2 = rows[2] ? rows[2].team.team : (rows[1] ? rows[1].team.team : "#2 Seed");
+    mount.innerHTML =
+      '<div class="ds-playoffs-spotlight">' +
+        '<img src="championship-trophy.webp" alt="Championship Trophy" class="ds-po-trophy">' +
+        '<div class="ds-po-center">' +
+          '<div class="ds-eyebrow" style="margin:0">THE NUT CHAMPIONSHIP · 2026 POSTSEASON</div>' +
+          '<h3 class="ds-serif" style="margin:4px 0 6px;font-size:24px;color:#fff">#1 ' + esc(s1) + ' vs. Top Contenders</h3>' +
+          '<p style="margin:0;color:var(--ds-slate);font-size:13px">Top 6 seeds battle in single-elimination for The NUT Championship; bottom 6 fight to avoid the Toilet Bowl.</p>' +
+        '</div>' +
+        '<img src="runnerup-trophy.webp" alt="Runner-Up Trophy" class="ds-po-trophy">' +
+      '</div>';
+  }
+
+  // =========================================================================
+  // RENDER: MATCHUPS DARK SPORTSBOOK SCOREBOARD (Matches Mockup Page 05)
+  // =========================================================================
+  function renderMatchupsSlate() {
+    const mount = document.getElementById("dsMatchupsSlate");
+    if (!mount) return;
+    const lm = (typeof LAST_MATCHUPS !== "undefined" && LAST_MATCHUPS) ? LAST_MATCHUPS : null;
+    if (!lm || !Array.isArray(lm.pairs) || !lm.pairs.length) {
+      mount.innerHTML = '<article class="ds-card" style="margin-bottom:16px"><p style="margin:0;color:var(--ds-slate)">Loading live Sleeper scoreboard…</p></article>';
+      return;
+    }
+
+    const gotw = (typeof GOTW_PICK !== "undefined") ? GOTW_PICK : null;
+    const cardsHtml = lm.pairs.map((m, idx) => {
+      const a = getTeamByRoster(m.a) || { team: "Team " + m.a, wins: 0, losses: 0 };
+      const b = getTeamByRoster(m.b) || { team: "Team " + m.b, wins: 0, losses: 0 };
+      const hasScores = typeof m.aPoints === "number" && typeof m.bPoints === "number";
+      const aLead = hasScores && m.aPoints > m.bPoints;
+      const bLead = hasScores && m.bPoints > m.aPoints;
+      const margin = hasScores ? Math.abs(m.aPoints - m.bPoints).toFixed(2) : null;
+      const isGotw = gotw && ((gotw.a === m.a && gotw.b === m.b) || (gotw.a === m.b && gotw.b === m.a));
+
+      return '<article class="ds-mu-card' + (isGotw ? ' gotw' : '') + '">' +
+        '<div class="ds-mu-head">' +
+          '<span>' + (isGotw ? '★ GAME OF THE WEEK' : ('MATCHUP ' + (idx + 1))) + '</span>' +
+          '<span>' + (margin !== null ? ('MARGIN ' + margin) : ('WEEK ' + lm.week)) + '</span>' +
+        '</div>' +
+        '<div class="ds-mu-row' + (aLead ? ' lead' : '') + '">' +
+          '<div class="ds-mu-team">' +
+            '<img src="' + esc(a.avatar || "championship-trophy.webp") + '" alt="" loading="lazy">' +
+            '<span><b>' + esc(a.team) + '</b> <small>(' + (a.wins || 0) + '-' + (a.losses || 0) + ')</small></span>' +
+          '</div>' +
+          '<div class="ds-mu-score">' + (typeof m.aPoints === "number" ? m.aPoints.toFixed(2) : "—") + '</div>' +
+        '</div>' +
+        '<div class="ds-mu-row' + (bLead ? ' lead' : '') + '">' +
+          '<div class="ds-mu-team">' +
+            '<img src="' + esc(b.avatar || "championship-trophy.webp") + '" alt="" loading="lazy">' +
+            '<span><b>' + esc(b.team) + '</b> <small>(' + (b.wins || 0) + '-' + (b.losses || 0) + ')</small></span>' +
+          '</div>' +
+          '<div class="ds-mu-score">' + (typeof m.bPoints === "number" ? m.bPoints.toFixed(2) : "—") + '</div>' +
+        '</div>' +
+      '</article>';
+    }).join("");
+
+    const statusBadge = lm.isFinalFallback
+      ? '<span class="ds-badge gold">Week ' + lm.week + ' Finals · Season Complete</span>'
+      : '<span class="ds-badge emerald">Week ' + lm.week + ' · Live Sleeper</span>';
+
+    mount.innerHTML =
+      '<div class="ds-mu-topbar">' +
+        '<div>' +
+          '<div class="ds-eyebrow" style="margin:0">WEEK ' + lm.week + ' SCOREBOARD</div>' +
+          '<div style="font-size:13px;color:var(--ds-slate);margin-top:2px">' + esc(lm.statusNote || "Live scores & margins from Sleeper.") + '</div>' +
+        '</div>' +
+        statusBadge +
+      '</div>' +
+      '<div class="ds-mu-grid">' + cardsHtml + '</div>';
+  }
+
+  // =========================================================================
+  // RENDER: FAAB BETTING 4 KPI CARDS (Matches Mockup Page 09)
+  // =========================================================================
+  function renderFaabKpis() {
+    const mount = document.getElementById("dsFaabKpis");
+    if (!mount) return;
+    const wagers = (typeof FAAB_WAGERS !== "undefined" && Array.isArray(FAAB_WAGERS))
+      ? FAAB_WAGERS
+      : ((typeof getFaabBook === "function" && getFaabBook() && Array.isArray(getFaabBook().wagers)) ? getFaabBook().wagers : []);
+    const activeOwner = getActiveOwnerId();
+    const bankroll = (typeof getAvailableFaab === "function" && activeOwner)
+      ? Math.round(getAvailableFaab(activeOwner))
+      : 4000;
+
+    const settled = wagers.filter(w => w.status === "won" || w.status === "lost");
+    const won = settled.filter(w => w.status === "won").length;
+    const lost = settled.filter(w => w.status === "lost").length;
+    const winPct = settled.length ? Math.round((won / settled.length) * 100) : 0;
+    const totalStaked = wagers.reduce((acc, w) => acc + Number(w.amount || 0), 0);
+
+    // Top bettor by net P/L
+    const netByTeam = {};
+    wagers.forEach(w => {
+      const k = w.team || w.ownerId || "Unknown";
+      if (!netByTeam[k]) netByTeam[k] = { team: k, net: 0, w: 0, l: 0 };
+      const amt = Number(w.amount || 0);
+      if (w.status === "won") { netByTeam[k].net += amt; netByTeam[k].w++; }
+      else if (w.status === "lost") { netByTeam[k].net -= amt; netByTeam[k].l++; }
+    });
+    const topBettor = Object.values(netByTeam).sort((a, b) => b.net - a.net)[0] || null;
+
+    mount.innerHTML =
+      '<div class="ds-kpi-grid">' +
+        '<div class="ds-kpi-card"><div class="ds-kpi-lbl">AVAILABLE FAAB BANKROLL</div><div class="ds-kpi-val gold">$' + bankroll.toLocaleString() + '</div><div class="ds-kpi-sub">Active franchise balance</div></div>' +
+        '<div class="ds-kpi-card"><div class="ds-kpi-lbl">LEAGUE SETTLED SLIPS</div><div class="ds-kpi-val emerald">' + won + '–' + lost + (settled.length ? (' (' + winPct + '%)') : '') + '</div><div class="ds-kpi-sub">' + wagers.length + ' total wagers logged</div></div>' +
+        '<div class="ds-kpi-card"><div class="ds-kpi-lbl">TOTAL FAAB STAKED</div><div class="ds-kpi-val">$' + totalStaked.toLocaleString() + '</div><div class="ds-kpi-sub">Shared Firestore sportsbook</div></div>' +
+        '<div class="ds-kpi-card"><div class="ds-kpi-lbl">TOP BETTOR (2026)</div><div class="ds-kpi-val emerald" style="font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(topBettor ? topBettor.team : "Open Race") + '</div><div class="ds-kpi-sub">' + (topBettor ? (topBettor.w + '–' + topBettor.l + ' · ' + (topBettor.net >= 0 ? '+$' : '-$') + Math.abs(topBettor.net) + ' net') : 'Place a wager below') + '</div></div>' +
+      '</div>';
+  }
+
+  // =========================================================================
+  // RENDER: TIMELINE (4-Column Season Cards + 4 KPIs, Matches Mockup Page 12)
   // =========================================================================
   function renderTimelinePage() {
     const mount = document.getElementById("dsTimelineMount");
     if (!mount) return;
     const history = (typeof FALLBACK_HISTORY !== "undefined" && Array.isArray(FALLBACK_HISTORY)) ? FALLBACK_HISTORY : [];
-    const artByYear = {
-      "2026": "nutcast-banner-desk.webp",
-      "2025": "throne-trophy.webp",
-      "2024": "rivalry-white-center-vs-lickety-splitz.webp",
-      "2023": "hero-banner.webp"
-    };
-    const items = [
-      { year: "2026", tag: "Year 4 · Live Season", title: "The NUTcast Era & Live FAAB Sportsbook", body: "Full weekly Nutcast audio broadcasts, real-time Firestore FAAB sportsbook with passcode-protected wagers, and Year 4 dynasty playoff race.", art: artByYear["2026"] }
-    ].concat(history.map(h => {
-      const yr = String(h.season || h.year || "");
-      const chName = h.champion && typeof h.champion === "object" ? h.champion.team : (h.champion || "Champion");
-      const chMgr = h.champion && typeof h.champion === "object" ? (" (" + h.champion.manager + ")") : "";
-      const ruName = h.runnerUp && typeof h.runnerUp === "object" ? h.runnerUp.team : (h.runnerUp || "—");
-      const tbName = h.toiletBowlChamp && typeof h.toiletBowlChamp === "object" ? h.toiletBowlChamp.team : "";
-      return {
-        year: yr,
-        tag: "Completed Season",
-        title: chName + " Claims the " + yr + " Crown",
-        body: "Champion: " + chName + chMgr + " · Runner-Up: " + ruName + (tbName ? (" · Toilet Bowl: " + tbName) : ""),
-        art: artByYear[yr] || "hero-banner.webp"
-      };
-    }));
+    const byYr = {};
+    history.forEach(h => { byYr[String(h.season || h.year || "")] = h; });
+    const epCount = (typeof NUTCAST_MANIFEST !== "undefined" && Array.isArray(NUTCAST_MANIFEST)) ? NUTCAST_MANIFEST.length : 16;
 
-    mount.innerHTML = '<div class="ds-timeline">' + items.map(it =>
-      '<div class="ds-tl-item">' +
-        '<div class="ds-tl-year">' + esc(it.year) + '<small>' + esc(it.tag) + '</small></div>' +
-        '<article class="ds-card">' +
-          '<div style="display:grid;grid-template-columns:1fr 180px;gap:14px;align-items:center" class="ds-tl-card-grid">' +
-            '<div>' +
-              '<h3 style="margin:0 0 6px">' + esc(it.title) + '</h3>' +
-              '<p style="margin:0;color:var(--ds-slate);font-size:13.5px">' + esc(it.body) + '</p>' +
+    const champOf = yr => {
+      const h = byYr[yr];
+      if (!h) return null;
+      return {
+        champ: h.champion && typeof h.champion === "object" ? h.champion.team : (h.champion || "Champion"),
+        runnerUp: h.runnerUp && typeof h.runnerUp === "object" ? h.runnerUp.team : (h.runnerUp || "—")
+      };
+    };
+    const c23 = champOf("2023");
+    const c24 = champOf("2024");
+    const c25 = champOf("2025");
+
+    const seasons = [
+      {
+        year: "2023", tag: "INAUGURAL", tagCls: "gold", art: "hero-banner.webp",
+        events: [
+          { t: "League Founded · Est. 2023", b: "12 friends launch The NUT Fantasy Football League dynasty format on Sleeper." },
+          { t: "Closest Game Ever (Wk 2)", b: "Points Against Champion edges Prestige Worldwide 154.95–154.89 by 0.06 pts." },
+          { t: "Contenders Claim #1 Seed", b: "BillsMafia1480 finishes 10–4 to win the inaugural regular-season crown." }
+        ],
+        footerTitle: "Champion: " + (c23 ? c23.champ : "THE NANDOLORIAN"),
+        footerBody: "Defeats " + (c23 ? c23.runnerUp : "Gus Swayze's Squad") + " in the first NUT Championship Game.",
+        footerCls: "gold"
+      },
+      {
+        year: "2024", tag: "YEAR 2", tagCls: "", art: "rivalry-white-center-vs-lickety-splitz.webp",
+        events: [
+          { t: "Josh Allen Drops 51.88 (Wk 14)", b: "Highest single-player week in league history powers Lickety Splitz into playoffs." },
+          { t: "Ja'Marr Chase 49.90 (Wk 10)", b: "Second-highest player explosion ever — also on Lickety Splitz's roster." },
+          { t: "0.22-Pt Nailbiter (Wk 10)", b: "Boom Goes The Dynamite edges White Center Rats 193.10–192.88." }
+        ],
+        footerTitle: "Champion: " + (c24 ? c24.champ : "Lickety Splitz Squad"),
+        footerBody: "Takes down " + (c24 ? c24.runnerUp : "Boom Goes The Dynamite") + " to claim the Year 2 trophy.",
+        footerCls: "gold"
+      },
+      {
+        year: "2025", tag: "YEAR 3", tagCls: "", art: "championship-trophy.webp",
+        events: [
+          { t: "Myles Garrett 48.00 IDP (Wk 8)", b: "Price is Wrong gets the greatest defensive-player week in NUT history." },
+          { t: "Record Playoff Blowout (Wk 16)", b: "The Many-Faced Squad hangs 279.11 on Boom Goes The Dynamite (+124.79 margin)." },
+          { t: "Prestige 13-Game Win Streak", b: "Sets the all-time regular-season winning streak record." }
+        ],
+        footerTitle: "Champion: " + (c25 ? c25.champ : "The Many-Faced Squad"),
+        footerBody: "Defeats " + (c25 ? c25.runnerUp : "Lickety Splitz Squad") + " to claim the Year 3 throne.",
+        footerCls: "gold"
+      },
+      {
+        year: "2026", tag: "CURRENT", tagCls: "emerald", art: "nutcast-banner-desk.webp",
+        events: [
+          { t: "The Nutcast & FAAB Book Launch", b: epCount + " weekly Duke Callahan recap episodes + live 2.0× FAAB spread betting." },
+          { t: "First 300-Point Game (Wk 4)", b: "Prestige Worldwide explodes for 300.25 vs Gus Swayze's Squad (all-time high)." },
+          { t: "Wk 11 Blockbuster Trade", b: "7-asset swap sends Nico Collins to Prestige and J. Taylor + B. Thomas Jr. to Boom." }
+        ],
+        footerTitle: "Year 4 Dynasty Postseason",
+        footerBody: "Live Sleeper standings, brackets, and full 2026 history archived in real time.",
+        footerCls: "emerald"
+      }
+    ];
+
+    mount.innerHTML =
+      '<div class="ds-tl-cols">' +
+        seasons.map(s =>
+          '<article class="ds-tl-col' + (s.year === "2026" ? ' current' : '') + '">' +
+            '<div class="ds-tl-art"><img src="' + esc(s.art) + '" alt="' + s.year + ' Season" loading="lazy"></div>' +
+            '<div class="ds-tl-body">' +
+              '<div class="ds-tl-head"><b class="ds-serif">' + s.year + '</b><span class="ds-badge ' + s.tagCls + '">' + s.tag + '</span></div>' +
+              s.events.map(ev => '<div class="ds-tl-ev"><b>' + esc(ev.t) + '</b><p>' + esc(ev.b) + '</p></div>').join("") +
+              '<div class="ds-tl-champ ' + s.footerCls + '"><b>' + esc(s.footerTitle) + '</b><p>' + esc(s.footerBody) + '</p></div>' +
             '</div>' +
-            '<img src="' + esc(it.art) + '" alt="' + esc(it.year) + ' Season" loading="lazy" style="width:100%;height:96px;object-fit:cover;object-position:center 25%;border-radius:10px;border:1px solid rgba(212,168,67,.55)">' +
-          '</div>' +
-        '</article>' +
-      '</div>'
-    ).join("") + '</div>';
+          '</article>'
+        ).join("") +
+      '</div>' +
+      '<div class="ds-kpi-grid" style="margin-top:16px">' +
+        '<div class="ds-kpi-card"><div class="ds-kpi-lbl">TOTAL GAMES PLAYED</div><div class="ds-kpi-val">396+</div><div class="ds-kpi-sub">Regular season &amp; playoffs (2023–2026)</div></div>' +
+        '<div class="ds-kpi-card"><div class="ds-kpi-lbl">ALL-TIME TRADES</div><div class="ds-kpi-val gold">150+</div><div class="ds-kpi-sub">Active dynasty trade market</div></div>' +
+        '<div class="ds-kpi-card"><div class="ds-kpi-lbl">NUTCAST EPISODES</div><div class="ds-kpi-val emerald">' + epCount + '</div><div class="ds-kpi-sub">Every week of 2026 covered by Duke</div></div>' +
+        '<div class="ds-kpi-card"><div class="ds-kpi-lbl">ACTIVE DYNASTY CORE</div><div class="ds-kpi-val">12 Teams</div><div class="ds-kpi-sub">4 consecutive seasons since 2023</div></div>' +
+      '</div>';
   }
 
   // =========================================================================
-  // RENDER: RECORD BOOK HERO OVERVIEW (6 Chapters)
+  // RENDER: RECORD BOOK HERO OVERVIEW (6 Chapters, Matches Mockup Page 10)
   // =========================================================================
   function renderRecordsOverview() {
     const mount = document.getElementById("dsRecordsOverview");
     if (!mount) return;
-    const chapters = [
-      "I. Single-Week Team",
-      "II. Single-Week Player",
-      "III. Season Crowns",
-      "IV. Franchise Milestones",
-      "V. Playoff History",
-      "VI. Streaks & Margins"
+    const { rows, topSingleWeek } = computeAdvancedMetrics();
+    const topPf = rows.slice().sort((a, b) => b.fpts - a.fpts)[0];
+    const swTeam = topSingleWeek ? getTeamByRoster(topSingleWeek.rosterId) : null;
+
+    const tiles = [
+      { num: "01 · CAREERS", val: "38–18", who: "The Many-Faced Squad", sub: "Most regular-season wins · 2023–2026" },
+      { num: "02 · SEASONS", val: topPf ? topPf.fpts.toFixed(2) : "3,033.97", who: topPf ? topPf.team.team : "Prestige Worldwide", sub: "Highest regular-season PF · 2026" },
+      { num: "03 · MATCHUPS", val: topSingleWeek ? topSingleWeek.pts.toFixed(2) : "300.25", who: swTeam ? swTeam.team : "Prestige Worldwide", sub: topSingleWeek ? ("Single-week high · 2026 Wk " + topSingleWeek.week) : "Single-week record · 2026 Wk 4" },
+      { num: "04 · PLAYERS", val: "51.88 pts", who: "Josh Allen (QB)", sub: "2024 Wk 14 · Lickety Splitz Squad" },
+      { num: "05 · STREAKS", val: "13 Wins", who: "Prestige Worldwide", sub: "Longest regular-season win streak" },
+      { num: "06 · FRONT OFFICE", val: "67 Trades", who: "Prestige Worldwide", sub: "Most active dynasty GM" }
     ];
+
     mount.innerHTML =
-      '<div class="ds-art-banner">' +
-        '<img src="throne-trophy.webp" alt="The Iron Throne Record Book" loading="lazy" style="height:150px;object-position:center 22%">' +
-        '<div class="ds-art-banner-cap">' +
+      '<article class="ds-card ds-rec-hero" style="margin-bottom:16px">' +
+        '<div class="ds-rec-hero-grid">' +
+          '<img src="throne-trophy.webp" alt="The Iron Throne Record Book" class="ds-rec-throne" loading="lazy">' +
           '<div>' +
-            '<div class="ds-eyebrow" style="margin:0">2023–2026 Dynasty Archives</div>' +
-            '<div class="ds-serif" style="font-size:21px;color:#fff;font-weight:700">The 6-Chapter Record Book</div>' +
-          '</div>' +
-          '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-            chapters.map((c, idx) => '<span class="ds-badge' + (idx === 0 ? ' gold' : '') + '">' + esc(c) + '</span>').join("") +
+            '<div class="ds-eyebrow" style="margin:0">ALL-TIME HALL OF RECORDS · 2023–2026</div>' +
+            '<h3 class="ds-serif" style="margin:4px 0 12px;font-size:24px;color:#fff">Six Chapters of League Immortality</h3>' +
+            '<div class="ds-rec-tiles">' +
+              tiles.map(t =>
+                '<div class="ds-rec-tile">' +
+                  '<div class="ds-rec-tile-k">' + t.num + '</div>' +
+                  '<div class="ds-rec-tile-v">' + esc(t.val) + '</div>' +
+                  '<div class="ds-rec-tile-who">' + esc(t.who) + '</div>' +
+                  '<div class="ds-rec-tile-sub">' + esc(t.sub) + '</div>' +
+                '</div>'
+              ).join("") +
+            '</div>' +
           '</div>' +
         '</div>' +
-      '</div>';
+      '</article>';
   }
 
   function renderAllLiveViews() {
     renderIdentityChrome();
     renderHomePage();
+    renderNutcastPage();
     renderStandingsMetrics();
+    renderPlayoffsHero();
+    renderMatchupsSlate();
     renderRivalryCompare();
     renderFranchisePage();
+    renderFaabKpis();
     renderAwardsPage();
     renderTimelinePage();
     renderRecordsOverview();
@@ -1306,6 +1659,8 @@
     // Progressive refresh as async Sleeper / Nutcast / Firestore calls settle
     [1200, 3000, 6500].forEach(ms => setTimeout(renderAllLiveViews, ms));
     window.addEventListener("faab-firebase-ready", () => setTimeout(renderAllLiveViews, 1500));
+    window.addEventListener("ds-matchups-updated", () => { renderMatchupsSlate(); renderNutcastPage(); renderFaabKpis(); });
+    window.addEventListener("ds-betting-updated", () => { renderFaabKpis(); });
   }
 
   if (document.readyState === "loading") {

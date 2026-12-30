@@ -2089,7 +2089,7 @@
 <header class="ds-mobilehead">
   <div class="ds-mobilehead-brand">
     <img src="championship-trophy.webp" alt="The NUT FFL">
-    <div><b>The NUT FFL</b><small>DARK SPORTSBOOK · EST. 2023</small></div>
+    <div><b>The NUT FFL</b><small>EST. 2023</small></div>
   </div>
   <button type="button" class="ds-mobile-menu-btn" id="dsMobileMenuBtn" aria-label="Open all pages">☰ Pages</button>
 </header>
@@ -2166,6 +2166,7 @@
         <button type="button" class="ds-subtab" data-sub="nutcast-chat">League Chat</button>
       </div>
       <div class="ds-subpanel" data-sub="nutcast-main" style="display:block">
+        <div id="dsNutcastHero"></div>
         <div id="slot-nutcast-recap"></div>
         <div id="slot-nutcast-archive"></div>
       </div>
@@ -2207,13 +2208,7 @@
         <button type="button" class="ds-subtab" data-sub="playoffs-throne">The Iron Throne</button>
       </div>
       <div class="ds-subpanel" data-sub="playoffs-brackets" style="display:block">
-        <div class="ds-art-banner">
-          <img src="championship-trophy.webp" alt="Championship Trophy" loading="lazy" style="height:140px;object-fit:contain;background:#0e131d;padding:10px">
-          <div class="ds-art-banner-cap">
-            <div><div class="ds-eyebrow" style="margin:0">Postseason Chase</div><b style="color:#fff">Championship Bracket &amp; Toilet Bowl</b></div>
-            <span class="ds-badge gold">Live Sleeper Brackets</span>
-          </div>
-        </div>
+        <div id="dsPlayoffsHero"></div>
         <div id="slot-playoffs-brackets"></div>
       </div>
       <div class="ds-subpanel" data-sub="playoffs-throne" style="display:none"><div id="slot-playoffs-throne"></div></div>
@@ -2234,6 +2229,7 @@
         <button type="button" class="ds-subtab" data-sub="matchups-schedule">Full Schedule</button>
       </div>
       <div class="ds-subpanel" data-sub="matchups-slate" style="display:block">
+        <div id="dsMatchupsSlate"></div>
         <div id="slot-matchups-gotw"></div>
         <div id="slot-matchups-slate"></div>
       </div>
@@ -2304,13 +2300,7 @@
         <button type="button" class="ds-subtab" data-sub="faab-bonus">Weekly Bonus Games</button>
       </div>
       <div class="ds-subpanel" data-sub="faab-book" style="display:block">
-        <div class="ds-art-banner">
-          <img src="gotw-header.webp" alt="FAAB Sportsbook Focus Mode" loading="lazy" style="height:130px">
-          <div class="ds-art-banner-cap">
-            <div><div class="ds-eyebrow" style="margin:0">Focus Mode Sportsbook</div><b style="color:#fff">Real-Time Shared Wagers &amp; Passcode-Verified Writes</b></div>
-            <span class="ds-badge emerald">nut-league-faab</span>
-          </div>
-        </div>
+        <div id="dsFaabKpis"></div>
         <div id="slot-faab-book"></div>
       </div>
       <div class="ds-subpanel" data-sub="faab-bonus" style="display:none"><div id="slot-faab-bonus"></div></div>
@@ -2359,8 +2349,8 @@
           <p>Four seasons of dynasty history from our 2023 inaugural draft through the 2026 chase, plus upcoming league countdowns.</p>
         </div>
       </div>
-      <div id="slot-timeline-keydates" style="margin-bottom:16px"></div>
       <div id="dsTimelineMount"></div>
+      <div id="slot-timeline-keydates" style="margin-top:16px"></div>
     </section>
 
 <div class="wrap">
@@ -3428,13 +3418,15 @@ const FALLBACK_MATCHUPS = {
 let LAST_MATCHUPS = null;
 let CURRENT_NFL_WEEK = null; // in-progress week; excluded from all-time stats until it's final
 
-function renderMatchups(week, pairsWithScores, usedLive){
-  LAST_MATCHUPS = {week: week, pairs: pairsWithScores, usedLive: usedLive};
+function renderMatchups(week, pairsWithScores, usedLive, statusNote){
+  LAST_MATCHUPS = {week: week, pairs: pairsWithScores, usedLive: usedLive, statusNote: statusNote || "", isFinalFallback: Boolean(statusNote)};
   document.getElementById("matchupsTitle").textContent = "Week " + week + " Matchups";
   document.getElementById("matchupsWeekNum").textContent = week;
-  document.getElementById("matchupsStatus").textContent = usedLive
-    ? "Live from Sleeper."
-    : "Showing the Week 1 schedule (live Sleeper fetch was blocked by the browser).";
+  document.getElementById("matchupsStatus").textContent = statusNote
+    ? statusNote
+    : (usedLive
+      ? "Live from Sleeper."
+      : "Showing the Week 1 schedule (live Sleeper fetch was blocked by the browser).");
 
   const grid = document.getElementById("matchupsGrid");
   grid.innerHTML = pairsWithScores.map(function(m){
@@ -3485,6 +3477,7 @@ function renderMatchups(week, pairsWithScores, usedLive){
 
   maybeComputeGameOfWeek();
   renderBettingPanel();
+  window.dispatchEvent(new CustomEvent("ds-matchups-updated"));
 }
 
 function renderFallbackMatchups(){
@@ -3666,9 +3659,21 @@ function loadHomeData(){
     CURRENT_NFL_WEEK = week;
     settleAllPendingWagers();
 
-    fetchMatchupPairs(week).then(function(pairs){
-      if(pairs.length === 0) throw new Error("no matchups yet");
-      renderMatchups(week, pairs, true);
+    (function findLatestMatchupWeek(w){
+      return fetchMatchupPairs(w).then(function(pairs){
+        if(pairs.length > 0) return { week: w, pairs: pairs };
+        if(w <= 1) return null;
+        return findLatestMatchupWeek(w - 1);
+      });
+    })(week).then(function(found){
+      if(found){
+        const note = found.week < week
+          ? ("Season complete — showing latest played week (Week " + found.week + " Finals, live from Sleeper).")
+          : "";
+        renderMatchups(found.week, found.pairs, true, note);
+      } else {
+        renderFallbackMatchups();
+      }
     }).catch(function(){
       renderFallbackMatchups();
     });
@@ -8707,6 +8712,7 @@ function renderBettingPanel(){
   refreshBettingLedgerIfShowing();
   renderLedger();
   renderFaabLedgerSection();
+  window.dispatchEvent(new CustomEvent("ds-betting-updated"));
 }
 
 // ---------- FAAB BETTING LEDGER (persistent, per-team, underneath FAAB Betting Lines) ----------
@@ -9616,22 +9622,34 @@ function initLeagueBoardSystem(){
   function attachFirebaseListeners(){
     BOARD_PROPOSALS = [];
     BOARD_CHAT = [];
+    const voteUnsubs = {};
     FAAB_FB.onSnapshot(FAAB_FB.collection(FAAB_FB.db, "proposals"), function(snap){
       BOARD_PROPOSALS = snap.docs.map(function(d){ return Object.assign({id: d.id}, d.data()); });
+      const activeIds = {};
+      BOARD_PROPOSALS.forEach(function(p){
+        activeIds[p.id] = true;
+        if(!voteUnsubs[p.id]){
+          voteUnsubs[p.id] = FAAB_FB.onSnapshot(
+            FAAB_FB.collection(FAAB_FB.db, "proposals", p.id, "votes"),
+            function(vsnap){
+              const map = {};
+              vsnap.docs.forEach(function(vd){ map[vd.id] = vd.data(); });
+              BOARD_VOTES_BY_PROPOSAL[p.id] = map;
+              renderProposalsPanel();
+            },
+            function(){ /* per-proposal vote listener error */ }
+          );
+        }
+      });
+      Object.keys(voteUnsubs).forEach(function(pid){
+        if(!activeIds[pid]){
+          if(typeof voteUnsubs[pid] === "function") voteUnsubs[pid]();
+          delete voteUnsubs[pid];
+          delete BOARD_VOTES_BY_PROPOSAL[pid];
+        }
+      });
       renderProposalsPanel();
     }, function(){ showBoardToast("Board sync connection issue — retrying…"); });
-    FAAB_FB.onSnapshot(FAAB_FB.collectionGroup(FAAB_FB.db, "votes"), function(snap){
-      const byProposal = {};
-      snap.docs.forEach(function(d){
-        const proposalRef = d.ref.parent && d.ref.parent.parent;
-        const proposalId = proposalRef ? proposalRef.id : null;
-        if(!proposalId) return;
-        if(!byProposal[proposalId]) byProposal[proposalId] = {};
-        byProposal[proposalId][d.id] = d.data();
-      });
-      BOARD_VOTES_BY_PROPOSAL = byProposal;
-      renderProposalsPanel();
-    });
     FAAB_FB.onSnapshot(FAAB_FB.collection(FAAB_FB.db, "chat_messages"), function(snap){
       BOARD_CHAT = snap.docs.map(function(d){ return Object.assign({id: d.id}, d.data()); });
       renderChatPanel();
