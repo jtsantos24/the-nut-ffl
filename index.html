@@ -11,6 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="redesign.css">
 <link rel="stylesheet" href="power.css">
+<link rel="stylesheet" href="sportsbook.css">
 <style>
 
   :root{
@@ -2083,7 +2084,6 @@
       <button type="button" data-page="standings"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Standings</button>
       <button type="button" data-page="playoffs"><svg viewBox="0 0 24 24"><path d="M4 5h6v5h4V5h6M10 10v4h4v-4M12 14v5"/></svg>Playoffs</button>
       <button type="button" data-page="matchups"><svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><circle cx="16" cy="12" r="4"/></svg>Matchups</button>
-      <button type="button" data-page="props"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Props</button>
     </div>
     <div class="ds-nav-grp"><span>Moves</span>
       <button type="button" data-page="transactions"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>Transactions</button>
@@ -2092,7 +2092,7 @@
     </div>
     <div class="ds-nav-grp"><span>My Team</span>
       <button type="button" data-page="franchise"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>My Franchise</button>
-      <button type="button" data-page="faab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>FAAB Betting</button>
+      <button type="button" data-page="faab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Sportsbook</button>
       <button type="button" data-page="lineup"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Lineup</button>
       <button type="button" data-page="waivers"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Waivers</button>
       <button type="button" data-page="trades"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>Trades</button>
@@ -2140,7 +2140,6 @@
       <button type="button" data-page="standings"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Standings</button>
       <button type="button" data-page="playoffs"><svg viewBox="0 0 24 24"><path d="M4 5h6v5h4V5h6M10 10v4h4v-4M12 14v5"/></svg>Playoffs</button>
       <button type="button" data-page="matchups"><svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><circle cx="16" cy="12" r="4"/></svg>Matchups</button>
-      <button type="button" data-page="props"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Props</button>
     </div>
     <div class="ds-nav-grp"><span>Moves</span>
       <button type="button" data-page="transactions"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>Transactions</button>
@@ -2149,7 +2148,7 @@
     </div>
     <div class="ds-nav-grp"><span>My Team</span>
       <button type="button" data-page="franchise"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>My Franchise</button>
-      <button type="button" data-page="faab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>FAAB Betting</button>
+      <button type="button" data-page="faab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Sportsbook</button>
       <button type="button" data-page="lineup"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Lineup</button>
       <button type="button" data-page="waivers"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Waivers</button>
       <button type="button" data-page="trades"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>Trades</button>
@@ -2324,22 +2323,18 @@
       <div class="ds-subpanel" data-sub="franchise-all" style="display:none"><div id="slot-franchise-all"></div></div>
     </section>
 
-    <!-- PAGE 9: FAAB BETTING -->
+    <!-- PAGE 9: SPORTSBOOK (FAAB BETTING + LEAGUE PROPS + BONUS GAMES) -->
     <section class="ds-page" id="ds-page-faab">
-      <div class="ds-page-head">
-        <div>
-          <div class="ds-eyebrow">Live Shared Sportsbook</div>
-          <h2>FAAB Betting &amp; Bonus Games</h2>
-          <p>Place passcode-protected FAAB wagers synced in real time via Firestore, track your balance &amp; ledger, and view weekly bonus games.</p>
-        </div>
-      </div>
-      <div class="ds-subtabs">
-        <button type="button" class="ds-subtab active" data-sub="faab-book">FAAB Sportsbook &amp; Ledger</button>
+      <div class="ds-subtabs" style="margin-top:0">
+        <button type="button" class="ds-subtab active" data-sub="faab-book">FAAB Sportsbook</button>
         <button type="button" class="ds-subtab" data-sub="faab-bonus">Weekly Bonus Games</button>
       </div>
       <div class="ds-subpanel" data-sub="faab-book" style="display:block">
-        <div id="dsFaabKpis"></div>
-        <div id="slot-faab-book"></div>
+        <div id="dsSportsbookRoot"></div>
+        <div style="display:none" aria-hidden="true">
+          <div id="dsFaabKpis"></div>
+          <div id="slot-faab-book"></div>
+        </div>
       </div>
       <div class="ds-subpanel" data-sub="faab-bonus" style="display:none"><div id="slot-faab-bonus"></div></div>
     </section>
@@ -3151,6 +3146,13 @@ window.FIREBASE_CONFIG = {
     const appMod = mods[0], fsMod = mods[1];
     const app = appMod.initializeApp(cfg);
     const db = fsMod.getFirestore(app);
+    const sbParams = new URLSearchParams(window.location.search);
+    if (sbParams.get("sbtest") === "1" && (sbParams.get("emu") === "1" || sbParams.has("emuHost"))) {
+      const emuHost = sbParams.get("emuHost") || "127.0.0.1";
+      const emuPort = Number(sbParams.get("emuPort") || 8080);
+      fsMod.connectFirestoreEmulator(db, emuHost, emuPort);
+      window.__FAAB_USING_EMULATOR = true;
+    }
     window.__FAAB_FB = {
       db: db,
       collection: fsMod.collection,
@@ -7081,7 +7083,9 @@ window.addEventListener("popstate", function(e){
   if(state.team) showTeamDetail(state.team);
 });
 
-if(!["#power", "#power/lines", "#power-rankings", "#constitution", "#ledger", "#trades"].includes(window.location.hash)){
+if(new URLSearchParams(window.location.search).get("page") === "props"){
+  safeHistoryReplace({section: "props"}, location.pathname + location.search + "#props");
+} else if(!["#power", "#power/lines", "#power-rankings", "#constitution", "#ledger", "#trades", "#faab", "#betting", "#props", "#bonus", "#sportsbook"].includes(window.location.hash)){
   safeHistoryReplace({section: "home"}, "#home");
 }
 
@@ -8354,6 +8358,7 @@ function executeWager(ctx){
     FAAB_WAGERS.push(wager);
     faabSaveLocalBook();
     showBettingToast("Bet placed: " + ctx.amount + " FAAB on " + ctx.pickTeamName + " " + formatSpread(ctx.spread) + ".");
+    if(typeof ctx.onPlaced === "function") ctx.onPlaced();
     renderBettingPanel();
     return;
   }
@@ -8369,6 +8374,7 @@ function executeWager(ctx){
   }).then(function(hash){
     faabRememberPasscodeHash(ctx.ownerId, hash);
     showBettingToast("Bet placed: " + ctx.amount + " FAAB on " + ctx.pickTeamName + " " + formatSpread(ctx.spread) + ".");
+    if(typeof ctx.onPlaced === "function") ctx.onPlaced();
     renderBettingPanel();
   }).catch(function(err){
     if(err && err.code === "permission-denied"){
@@ -10605,6 +10611,8 @@ startKeyDateCountdowns();
 <script src="dynasty-model.js"></script>
 <script src="fh-pages.js"></script>
 <script src="power.js"></script>
+<script src="sportsbook-engine.js"></script>
+<script src="sportsbook.js"></script>
 <script src="redesign.js"></script>
 </body>
 </html>
