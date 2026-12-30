@@ -961,3 +961,6 @@ button.sb-slipbar {
 @media (max-width: 480px) {
   .sb-root .sb-comingsoon small { font-size: 8.5px; letter-spacing: -0.02em; }
 }
+
+.sb-bettor > .sb-identity { width:100%; margin:0; }
+.sb-identity select { max-width:100%; }

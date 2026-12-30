@@ -513,7 +513,7 @@
         '</div>' +
       '</article>' : '') +
       '<div class="ds-grid-2">' +
-        '<article class="ds-card"><div class="ds-chead"><h3>Your Hall of Famers</h3><span class="ds-badge gold">All-Time</span></div>' +
+        '<article class="ds-card"><div class="ds-chead"><h3>League Hall of Famers</h3><span class="ds-badge gold">All-Time</span></div>' +
           hof.slice(0, 10).map((p, i) => '<div class="ds-kv-row"><span><b>' + (i + 1) + '. ' + esc(p.info.name) + '</b> <span class="ds-badge">' + esc(p.info.pos) + '</span></span><b>' + fmt(p.pts, 1) + ' pts</b></div>').join("") +
         '</article>' +
         '<article class="ds-card"><div class="ds-chead"><h3>Best of Week ' + (latestWeek ? latestWeek.week : '16') + '</h3><span class="ds-badge emerald">' + latestSeason.season + '</span></div>' +
@@ -624,14 +624,22 @@
     await NR.NutArchive.ensurePlayers();
     const s = core.seasons[core.seasons.length - 1];
     const rosterList = Object.values(s.rosters);
-    if (!lineupOwnerId || !rosterList.find(r => r.ownerId === lineupOwnerId)) {
-      lineupOwnerId = rosterList[0].ownerId;
+    if (lineupOwnerId && !rosterList.find(r => r.ownerId === lineupOwnerId)) {
+      lineupOwnerId = null;
     }
     if (!lineupWeekNum || !s.weeks.find(w => w.week === lineupWeekNum)) {
       lineupWeekNum = s.weeks[s.weeks.length - 1].week;
     }
     const wk = s.weeks.find(w => w.week === lineupWeekNum) || s.weeks[s.weeks.length - 1];
     const roster = rosterList.find(r => r.ownerId === lineupOwnerId) || rosterList[0];
+    if (!lineupOwnerId) {
+      mount.innerHTML = '<article class="ds-card" style="margin-bottom:16px"><div class="ds-team-picker">' +
+        '<label for="dsLineupMgr">Manager</label><select id="dsLineupMgr" class="ds-select"><option value="">Choose a team…</option>' +
+        rosterList.map(r => '<option value="' + esc(r.ownerId) + '">' + esc(r.username) + '</option>').join("") +
+        '</select></div><p style="margin:0;color:var(--ds-slate)">Choose any team to review its lineup.</p></article>';
+      document.getElementById("dsLineupMgr").addEventListener("change", e => { lineupOwnerId = e.target.value || null; renderLineupPage(); });
+      return;
+    }
     const entry = wk.entries.find(e => e.roster_id === roster.rosterId);
     const pPts = (entry && entry.players_points) || {};
     const starters = (entry && entry.starters) || [];
@@ -663,7 +671,7 @@
     mount.innerHTML =
       '<article class="ds-card" style="margin-bottom:16px">' +
         '<div class="ds-rb-filters">' +
-          '<label class="ds-rb-f"><span>Manager</span><select id="dsLineupMgr">' + rosterList.map(r => '<option value="' + esc(r.ownerId) + '"' + (r.ownerId === lineupOwnerId ? ' selected' : '') + '>' + esc(r.username) + '</option>').join("") + '</select></label>' +
+          '<label class="ds-rb-f"><span>Manager</span><select id="dsLineupMgr"><option value="">Choose a team…</option>' + rosterList.map(r => '<option value="' + esc(r.ownerId) + '"' + (r.ownerId === lineupOwnerId ? ' selected' : '') + '>' + esc(r.username) + '</option>').join("") + '</select></label>' +
           '<label class="ds-rb-f"><span>2026 Week</span><select id="dsLineupWk">' + s.weeks.slice().reverse().map(w => '<option value="' + w.week + '"' + (w.week === wk.week ? ' selected' : '') + '>Week ' + w.week + '</option>').join("") + '</select></label>' +
         '</div>' +
         '<div class="ds-kpi-strip" style="margin-top:14px">' +
@@ -897,8 +905,37 @@
     const rosterList = Object.values(s.rosters);
     tvStartLoad(core);
 
-    if (!tradeMgrA) tradeMgrA = rosterList[0].ownerId;
-    if (!tradeMgrB || tradeMgrB === tradeMgrA) tradeMgrB = (rosterList[1] || rosterList[0]).ownerId;
+    if (tradeTab === "ideas" && (!tradeMgrA || !tradeMgrB)) {
+      const options = value => '<option value="">Choose a team…</option>' + rosterList.map(r =>
+        '<option value="' + esc(r.ownerId) + '"' + (r.ownerId === value ? ' selected' : '') + '>' + esc(r.username) + '</option>').join("");
+      mount.innerHTML =
+        '<div class="ds-rb-chtabs" style="margin-bottom:14px">' +
+          '<button type="button" class="ds-rb-chtab active" data-trtab="ideas">Trade Ideas (Builder)</button>' +
+          '<button type="button" class="ds-rb-chtab" data-trtab="values">Trade Values &amp; Most Traded</button>' +
+        '</div>' + tvControlsHtml() +
+        '<article class="ds-card" style="margin-bottom:14px"><div class="ds-rb-filters">' +
+          '<label class="ds-rb-f"><span>Team A</span><select id="dsTradeA">' + options(tradeMgrA) + '</select></label>' +
+          '<label class="ds-rb-f"><span>Team B</span><select id="dsTradeB">' + options(tradeMgrB) + '</select></label>' +
+        '</div><p id="dsTradeStatus" role="status" style="margin:12px 0 0;color:var(--ds-slate)">Choose two different teams to build a trade.</p></article>';
+      mount.querySelectorAll("[data-trtab]").forEach(b => b.addEventListener("click", () => { tradeTab = b.dataset.trtab; renderTradesPage(); }));
+      mount.querySelectorAll("[data-tvmetric]").forEach(b => b.addEventListener("click", () => { tradeMetric = b.dataset.tvmetric; renderTradesPage(); }));
+      const change = side => e => {
+        const value = e.target.value || null;
+        const other = side === "a" ? tradeMgrB : tradeMgrA;
+        if (value && value === other) {
+          e.target.value = "";
+          document.getElementById("dsTradeStatus").textContent = "Choose two different teams to build a trade.";
+          if (side === "a") tradeMgrA = null; else tradeMgrB = null;
+          return;
+        }
+        if (side === "a") tradeMgrA = value; else tradeMgrB = value;
+        tradeGive.clear(); tradeGet.clear();
+        renderTradesPage();
+      };
+      document.getElementById("dsTradeA").addEventListener("change", change("a"));
+      document.getElementById("dsTradeB").addEventListener("change", change("b"));
+      return;
+    }
 
     // Compute 2026 season points per player as live value proxy (kept for comparison)
     const pts26 = {};
@@ -1007,20 +1044,20 @@
       bodyHtml =
         '<article class="ds-card" style="margin-bottom:14px">' +
           '<div class="ds-rb-filters">' +
-            '<label class="ds-rb-f"><span>Your Team</span><select id="dsTradeA">' + rosterList.map(r => '<option value="' + esc(r.ownerId) + '"' + (r.ownerId === tradeMgrA ? ' selected' : '') + '>' + esc(r.username) + '</option>').join("") + '</select></label>' +
-            '<label class="ds-rb-f"><span>Trade Partner</span><select id="dsTradeB">' + rosterList.map(r => '<option value="' + esc(r.ownerId) + '"' + (r.ownerId === tradeMgrB ? ' selected' : '') + '>' + esc(r.username) + '</option>').join("") + '</select></label>' +
+            '<label class="ds-rb-f"><span>Team A</span><select id="dsTradeA"><option value="">Choose a team…</option>' + rosterList.map(r => '<option value="' + esc(r.ownerId) + '"' + (r.ownerId === tradeMgrA ? ' selected' : '') + '>' + esc(r.username) + '</option>').join("") + '</select></label>' +
+            '<label class="ds-rb-f"><span>Team B</span><select id="dsTradeB"><option value="">Choose a team…</option>' + rosterList.map(r => '<option value="' + esc(r.ownerId) + '"' + (r.ownerId === tradeMgrB ? ' selected' : '') + '>' + esc(r.username) + '</option>').join("") + '</select></label>' +
             '<button type="button" class="ds-btn ghost" id="dsTradeReset">Clear Selection</button>' +
           '</div>' +
           '<div class="ds-kpi-strip" style="margin-top:12px">' +
-            '<div class="ds-kpi"><span>You Give (' + cnt(G) + ') · ' + metricName + '</span><b id="tvGiveSum">' + (pend || fmt(G.v, dec)) + '</b><small class="tv-kpi-sub">Weighted PPG sum: ' + fmt(G.ppg, 1) + ' · 2026 total: ' + fmt(Math.round(G.t), 0) + '</small></div>' +
-            '<div class="ds-kpi"><span>You Get (' + cnt(R) + ') · ' + metricName + '</span><b id="tvGetSum" style="color:var(--ds-emerald)">' + (pend || fmt(R.v, dec)) + '</b><small class="tv-kpi-sub">Weighted PPG sum: ' + fmt(R.ppg, 1) + ' · 2026 total: ' + fmt(Math.round(R.t), 0) + '</small></div>' +
+            '<div class="ds-kpi"><span>Team A gives (' + cnt(G) + ') · ' + metricName + '</span><b id="tvGiveSum">' + (pend || fmt(G.v, dec)) + '</b><small class="tv-kpi-sub">Weighted PPG sum: ' + fmt(G.ppg, 1) + ' · 2026 total: ' + fmt(Math.round(G.t), 0) + '</small></div>' +
+            '<div class="ds-kpi"><span>Team A gets (' + cnt(R) + ') · ' + metricName + '</span><b id="tvGetSum" style="color:var(--ds-emerald)">' + (pend || fmt(R.v, dec)) + '</b><small class="tv-kpi-sub">Weighted PPG sum: ' + fmt(R.ppg, 1) + ' · 2026 total: ' + fmt(Math.round(R.t), 0) + '</small></div>' +
             '<div class="ds-kpi"><span>Net · ' + metricName + '</span><b id="tvNetSum" style="color:' + (diff >= 0 ? 'var(--ds-emerald)' : '#f87171') + '">' + (pend || fmtSigned(diff, dec)) + '</b><small class="tv-kpi-sub">2026 total net: ' + fmtSigned(Math.round(R.t - G.t), 0) + '</small></div>' +
           '</div>' +
           '<p class="tv-caption">Sorted by ' + metricName + '. Each player shows Trade Value (TV), weighted PPG and 2026 total.' + (mode !== "dynasty" ? ' Picks only count in the Trade Value view.' : '') + '</p>' +
         '</article>' +
         '<div class="ds-grid-2">' +
-          '<article class="ds-card"><div class="ds-chead"><h3>You Give (' + esc(rA.username) + ')</h3></div><div class="ds-trade-plist tv-plist-tall">' + listRoster(rA, tradeGive, "give") + '</div></article>' +
-          '<article class="ds-card"><div class="ds-chead"><h3>You Get (' + esc(rB.username) + ')</h3></div><div class="ds-trade-plist tv-plist-tall">' + listRoster(rB, tradeGet, "get") + '</div></article>' +
+          '<article class="ds-card"><div class="ds-chead"><h3>Team A gives (' + esc(rA.username) + ')</h3></div><div class="ds-trade-plist tv-plist-tall">' + listRoster(rA, tradeGive, "give") + '</div></article>' +
+          '<article class="ds-card"><div class="ds-chead"><h3>Team A gets (' + esc(rB.username) + ')</h3></div><div class="ds-trade-plist tv-plist-tall">' + listRoster(rB, tradeGet, "get") + '</div></article>' +
         '</div>';
     } else {
       const groupOf = pid => window.NutDynasty ? window.NutDynasty.posGroup(core.players[pid]) : (NR.getPlayerInfo(core.players, pid).pos);
@@ -1073,8 +1110,8 @@
 
     mount.querySelectorAll("[data-trtab]").forEach(b => b.addEventListener("click", () => { tradeTab = b.dataset.trtab; renderTradesPage(); }));
     mount.querySelectorAll("[data-tvmetric]").forEach(b => b.addEventListener("click", () => { tradeMetric = b.dataset.tvmetric; renderTradesPage(); }));
-    document.getElementById("dsTradeA")?.addEventListener("change", e => { tradeMgrA = e.target.value; tradeGive.clear(); tradeGet.clear(); renderTradesPage(); });
-    document.getElementById("dsTradeB")?.addEventListener("change", e => { tradeMgrB = e.target.value; tradeGive.clear(); tradeGet.clear(); renderTradesPage(); });
+    document.getElementById("dsTradeA")?.addEventListener("change", e => { tradeMgrA = e.target.value && e.target.value !== tradeMgrB ? e.target.value : null; tradeGive.clear(); tradeGet.clear(); renderTradesPage(); });
+    document.getElementById("dsTradeB")?.addEventListener("change", e => { tradeMgrB = e.target.value && e.target.value !== tradeMgrA ? e.target.value : null; tradeGive.clear(); tradeGet.clear(); renderTradesPage(); });
     document.getElementById("dsTradeReset")?.addEventListener("click", () => { tradeGive.clear(); tradeGet.clear(); renderTradesPage(); });
     mount.querySelectorAll("[data-tpid]").forEach(b => b.addEventListener("click", () => {
       const set = b.dataset.tside === "give" ? tradeGive : tradeGet;
@@ -1128,7 +1165,7 @@
         '<p style="color:var(--ds-slate);margin:0">Weighted across Results (40%), Start &amp; Sit Efficiency (20%), Trades &amp; Pickups (20%), and Slot-Relative Draft Value (20%).</p>' +
       '</article>' +
       '<article class="ds-card" style="overflow-x:auto">' +
-        '<div class="ds-chead"><h3>Your League, Ranked</h3><span class="ds-badge gold">' + mgrRows.length + ' managers</span></div>' +
+        '<div class="ds-chead"><h3>League Managers, Ranked</h3><span class="ds-badge gold">' + mgrRows.length + ' managers</span></div>' +
         '<table class="ds-table"><thead><tr><th>#</th><th>Manager</th><th>Score</th><th>Tier</th><th>Results</th><th>Start &amp; Sit</th><th>Moves</th><th>Draft</th></tr></thead><tbody>' +
           mgrRows.map((r, i) => '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.username) + '</b><br><small style="color:var(--ds-slate)">' + r.seasons + ' seasons</small></td><td><b style="color:var(--ds-emerald)">' + r.score + '</b></td><td><span class="ds-badge">' + r.tier + '</span></td><td>' + r.results + '</td><td>' + r.startSit + '</td><td>' + r.moves + '</td><td>' + r.draft + '</td></tr>').join("") +
         '</tbody></table>' +

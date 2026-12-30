@@ -52,7 +52,7 @@ function bonusRankings(n,wd){
 "use strict";
 const section=document.getElementById("section-bonus");
 if(!section)return;
-section.innerHTML='<div id="bonusRoot"><div id="nb-content"></div><button type="button" class="pinned" id="nb-pinned" data-nb="pinto" aria-label="Jump to your leaderboard row"></button><dialog class="nb-dialog" id="nb-dialog" aria-labelledby="nb-dialogTitle"></dialog></div>';
+section.innerHTML='<div id="bonusRoot"><div id="nb-content"></div><button type="button" class="pinned" id="nb-pinned" data-nb="pinto" aria-label="Jump to selected team leaderboard row"></button><dialog class="nb-dialog" id="nb-dialog" aria-labelledby="nb-dialogTitle"></dialog></div>';
 const root=document.getElementById("bonusRoot");
 const content=document.getElementById("nb-content");
 const dialog=document.getElementById("nb-dialog");
@@ -96,11 +96,11 @@ const fullRules={
 14:'The team with the highest points against for the regular season wins. This uses the same season points-against total from Sleeper as the current site and is decided after Week 14.'
 };
 const state={tab:"season",filter:false,selected:5,chosen:false};
-let T={},ME=null,W=[],league=null,leagueState="loading",finalLimit=null,refreshed=null,lastRender="",returnFocus=null,previousOverflow="";
+let chosenTeam=null,T={},ME=null,W=[],league=null,leagueState="loading",finalLimit=null,refreshed=null,lastRender="",returnFocus=null,previousOverflow="";
 
 function team(id){return T[id]||{id:id,name:"Team "+id,avatar:""};}
 const name=id=>esc(team(id).name);
-const you=id=>id===ME?'<span class="you">You</span>':"";
+const you=id=>id===ME?'<span class="you">Selected</span>':"";
 function initials(s){return String(s||"?").replace(/[^\p{L}\p{N} ]/gu,"").trim().split(/\s+/).slice(0,2).map(x=>Array.from(x)[0]||"").join("").toUpperCase()||"?";}
 function av(id){
  const t=team(id);
@@ -134,10 +134,7 @@ function computeLimit(){
 function build(){
  T={};
  TEAMS.forEach(t=>{T[t.rosterId]={id:t.rosterId,name:String(t.team||("Team "+t.rosterId)).trim(),avatar:t.avatar||"",ownerId:t.ownerId};});
- let owner=null;
- try{owner=(typeof FAAB_LOCAL_IDENTITY!=="undefined"&&FAAB_LOCAL_IDENTITY)||localStorage.getItem("nutLeagueFaabIdentity_v1");}catch(_){}
- let mine=owner?TEAMS.find(t=>String(t.ownerId)===String(owner)):null;
- if(!mine)mine=TEAMS.find(t=>String(t.team).trim()==="Contenders in Theory")||TEAMS[0];
+ const mine=chosenTeam!=null?TEAMS.find(t=>String(t.rosterId)===String(chosenTeam)):null;
  ME=mine?mine.rosterId:null;
  W=BONUS_GAMES.map(g=>{
    const n=g.week,wd=bonusWeekData(n),official=BONUS_RESULTS?BONUS_RESULTS[n]:null;
@@ -231,8 +228,8 @@ function tile(n){
    if(split)body+='<span class="tileplayer"><span class="splitavs">'+w.winners.map(av).join("")+"</span>"+w.winners.map(id=>'<span class="tilename">'+name(id)+"</span>").join("")+'</span><span class="tilestat">'+splitText(w)+"</span>";
    else body+='<span class="tileplayer">'+av(r.id)+'<span class="tilename">'+name(r.id)+'</span></span><span class="tilestat">'+st.v+"<small>"+st.u+"</small></span>";
  }
- body+='<span class="tilebottom">'+stateLabel(n)+(mine?'<span class="yourtag">Your win</span>':s==="live"&&r?'<span class="lbl live">Leading</span>':"")+"</span>";
- const label="Week "+n+", "+w.name+", $25. "+(w.winners.length?(s==="live"?"Live. Leading: ":"Paid. Winner: ")+w.winners.map(id=>team(id).name).join(" and ")+", "+stat(w,r).v+" "+stat(w,r).u+(split?", "+splitText(w):""):s==="unavailable"?"Unavailable.":"Upcoming.")+(mine?", your win":"");
+ body+='<span class="tilebottom">'+stateLabel(n)+(mine?'<span class="yourtag">Team win</span>':s==="live"&&r?'<span class="lbl live">Leading</span>':"")+"</span>";
+ const label="Week "+n+", "+w.name+", $25. "+(w.winners.length?(s==="live"?"Live. Leading: ":"Paid. Winner: ")+w.winners.map(id=>team(id).name).join(" and ")+", "+stat(w,r).v+" "+stat(w,r).u+(split?", "+splitText(w):""):s==="unavailable"?"Unavailable.":"Upcoming.")+(mine?", selected team win":"");
  return '<button type="button" class="tile '+(s==="future"?"future":s==="live"?"current":"")+(mine?" mine":"")+(split&&r?" split":"")+'" data-nb="open" data-week="'+n+'" aria-label="'+esc(label)+'"'+(!mobile()&&state.selected===n?' aria-current="true"':"")+">"+top+body+"</button>";
 }
 function rankrow(w,r){
@@ -251,9 +248,9 @@ function detail(n,inDialog=false){
    h+='<div class="winnerline '+(s==="live"?"livebox":"")+'"><div class="who"><span class="lbl '+(s==="live"?"live":"winlabel")+'">'+ic(s==="live"?"live":"trophy")+(s==="live"?"Leading":split?"Winners":"Winner")+"</span>"+(split?'<span class="splitavs" style="margin:0">'+w.winners.map(av).join("")+"</span>":"")+"<b>"+winnersText(w,false)+'</b></div><span class="awd">'+(s==="live"?"$25 up for grabs":split?splitText(w):"$25")+"</span></div>";
    h+='<div aria-label="Top three">'+w.rows.slice(0,3).map(r=>rankrow(w,r)).join("")+"</div>";
    const mine=w.rows.find(r=>r.id===ME);
-   if(mine&&!w.rows.slice(0,3).some(r=>r.id===ME))h+='<div class="outside">Your result'+rankrow(w,mine)+"</div>";
+   if(mine&&!w.rows.slice(0,3).some(r=>r.id===ME))h+='<div class="outside">Selected team result'+rankrow(w,mine)+"</div>";
    else if(!mine&&ME!=null)h+='<p class="note">'+name(ME)+" was not eligible for this game.</p>";
-   h+='<details data-keep="all"><summary>All eligible teams ('+w.rows.length+')</summary><ol class="allresults">'+w.rows.map(x=>'<li class="'+(x.id===ME?"mine":"")+'"><span>'+x.rank+"</span><span>"+name(x.id)+(x.id===ME?" (You)":"")+"</span><span>"+stat(w,x).v+" "+stat(w,x).u+"</span></li>").join("")+"</ol></details>";
+   h+='<details data-keep="all"><summary>All eligible teams ('+w.rows.length+')</summary><ol class="allresults">'+w.rows.map(x=>'<li class="'+(x.id===ME?"mine":"")+'"><span>'+x.rank+"</span><span>"+name(x.id)+(x.id===ME?" (Selected)":"")+"</span><span>"+stat(w,x).v+" "+stat(w,x).u+"</span></li>").join("")+"</ol></details>";
  }
  h+='<div class="detailnav" style="margin-top:14px"><button type="button" class="secondary" style="display:inline-flex;align-items:center;gap:5px" data-nb="step" data-step="-1" '+(n===1?"disabled":"")+">"+ic("left")+'Previous week</button><button type="button" class="secondary" style="margin-left:auto;display:inline-flex;align-items:center;gap:5px" data-nb="step" data-step="1" '+(n===14?"disabled":"")+">Next week"+ic("right")+"</button></div>";
  return h;
@@ -261,10 +258,10 @@ function detail(n,inDialog=false){
 function personal(){
  const me=totals().find(t=>t.id===ME);
  if(!me)return "";
- const cards=me.weeks.map(n=>{const w=week(n),r=w.rows.find(x=>x.id===ME),st=stat(w,r);return '<button type="button" class="mywin" data-nb="open" data-week="'+n+'"><span>Week '+n+" · "+(w.winners.length>1?"Your split win":"Your win")+"</span><b>"+esc(w.name)+" · "+money(25/w.winners.length)+"</b><small>"+ctx(w,r)+" · "+st.v+" "+st.u+"</small></button>";}).join("");
+ const cards=me.weeks.map(n=>{const w=week(n),r=w.rows.find(x=>x.id===ME),st=stat(w,r);return '<button type="button" class="mywin" data-nb="open" data-week="'+n+'"><span>Week '+n+" · "+(w.winners.length>1?"Split win":"Win")+"</span><b>"+esc(w.name)+" · "+money(25/w.winners.length)+"</b><small>"+ctx(w,r)+" · "+st.v+" "+st.u+"</small></button>";}).join("");
  const finished=W.filter(w=>w.status==="done");
  const podiums=finished.filter(w=>w.rows.slice(0,3).some(r=>r.id===ME)).length;
- return '<section class="nb-panel personal" id="nb-personal"><div class="personalhead">'+av(ME)+'<div class="grow"><h2>Your bonus wins</h2><p>'+name(ME)+' · You</p></div><div class="personaltotal"><b>'+money(me.pay)+"</b><small>"+winCount(me.wins)+' wins</small></div><img class="personalart" src="championship-trophy.webp" alt=""></div>'+(cards?'<div class="mywins">'+cards+"</div>":'<p class="panelsub">'+(finished.length===W.length?"No bonus wins this season.":"Your first bonus win will appear here.")+'</p>')+'<p class="panelsub">Top three in '+podiums+" of "+finished.length+" completed weeks.</p></section>";
+ return '<section class="nb-panel personal" id="nb-personal"><div class="personalhead">'+av(ME)+'<div class="grow"><h2>Team bonus wins</h2><p>'+name(ME)+'</p></div><div class="personaltotal"><b>'+money(me.pay)+"</b><small>"+winCount(me.wins)+' wins</small></div><img class="personalart" src="championship-trophy.webp" alt=""></div>'+(cards?'<div class="mywins">'+cards+"</div>":'<p class="panelsub">'+(finished.length===W.length?"No bonus wins this season.":"No bonus wins yet.")+'</p>')+'<p class="panelsub">Top three in '+podiums+" of "+finished.length+" completed weeks.</p></section>";
 }
 function leaderboard(){
  const rows=totals(),max=Math.max(1,...rows.map(r=>r.pay));
@@ -292,12 +289,12 @@ function render(force=false){
    const live=W.some(w=>w.status==="live");
    let lb=leaderboard();
    if(live)lb=lb.replace("Same totals as Weekly Bonus Total in the Ledger.","Only final weeks are counted here.");
-   body='<div id="nb-bonusview"><div class="topgrid">'+spotlight()+summary()+'</div><div id="nb-tabs-spacer" aria-hidden="true"></div><div class="mobiletabs"><div class="segment" role="tablist" aria-label="Bonus views"><button type="button" role="tab" id="nb-tab-season" aria-controls="nb-season" aria-selected="'+(state.tab==="season")+'" aria-pressed="'+(state.tab==="season")+'" tabindex="'+(state.tab==="season"?0:-1)+'" data-nb="tab" data-tab="season">Season</button><button type="button" role="tab" id="nb-tab-leaderboard" aria-controls="nb-leaderboard" aria-selected="'+(state.tab==="leaderboard")+'" aria-pressed="'+(state.tab==="leaderboard")+'" tabindex="'+(state.tab==="leaderboard"?0:-1)+'" data-nb="tab" data-tab="leaderboard">Leaderboard</button></div></div><section id="nb-season"><div class="sectionhead"><div><h2 id="nb-resultsTitle" tabindex="-1">2026 season results</h2><p>Select a week to see the top three and how it was decided.</p></div><div class="filters"><span class="legend"><i></i>Your wins</span><div class="segment"><button type="button" data-nb="filter" data-filter="all" aria-pressed="'+(!state.filter)+'">All weeks</button><button type="button" data-nb="filter" data-filter="mine" aria-pressed="'+state.filter+'">My wins</button></div></div></div><div class="grid">'+(visible.length?visible.map(w=>tile(w.week)).join(""):'<p class="note">No wins yet.</p>')+'</div><div class="dateline"><span>Data: Sleeper'+(time?" · Last refreshed "+esc(time)+" PT":"")+'</span><span class="legend mobilelegend"><i></i>Gold bar marks your wins</span></div></section><div class="lowergrid"><div class="stack"><section class="nb-panel detail" id="nb-detail" aria-labelledby="nb-detailTitle">'+detail(state.selected)+"</section>"+personal()+"</div>"+lb+"</div>"+rules()+"</div>";
+   body='<div id="nb-bonusview"><div class="topgrid">'+spotlight()+summary()+'</div><div id="nb-tabs-spacer" aria-hidden="true"></div><div class="mobiletabs"><div class="segment" role="tablist" aria-label="Bonus views"><button type="button" role="tab" id="nb-tab-season" aria-controls="nb-season" aria-selected="'+(state.tab==="season")+'" aria-pressed="'+(state.tab==="season")+'" tabindex="'+(state.tab==="season"?0:-1)+'" data-nb="tab" data-tab="season">Season</button><button type="button" role="tab" id="nb-tab-leaderboard" aria-controls="nb-leaderboard" aria-selected="'+(state.tab==="leaderboard")+'" aria-pressed="'+(state.tab==="leaderboard")+'" tabindex="'+(state.tab==="leaderboard"?0:-1)+'" data-nb="tab" data-tab="leaderboard">Leaderboard</button></div></div><section id="nb-season"><div class="sectionhead"><div><h2 id="nb-resultsTitle" tabindex="-1">2026 season results</h2><p>Select a week to see the top three and how it was decided.</p></div>'+(ME!=null?'<div class="filters"><span class="legend"><i></i>Selected team wins</span><div class="segment"><button type="button" data-nb="filter" data-filter="all" aria-pressed="'+(!state.filter)+'">All weeks</button><button type="button" data-nb="filter" data-filter="mine" aria-pressed="'+state.filter+'">Team wins</button></div></div>':'')+'</div><div class="grid">'+(visible.length?visible.map(w=>tile(w.week)).join(""):'<p class="note">No wins yet.</p>')+'</div><div class="dateline"><span>Data: Sleeper'+(time?" · Last refreshed "+esc(time)+" PT":"")+'</span>'+(ME!=null?'<span class="legend mobilelegend"><i></i>Gold bar marks selected team wins</span>':'')+'</div></section><div class="lowergrid"><div class="stack"><section class="nb-panel detail" id="nb-detail" aria-labelledby="nb-detailTitle">'+detail(state.selected)+"</section>"+personal()+"</div>"+lb+"</div>"+rules()+"</div>";
  }else{
    const failed=RIVALRY_HISTORY==="error"||window.nutBonusLoadFailed;
    body='<div class="state-message" role="status">'+(failed?"Bonus results are unavailable right now. Reload the page to try again.":"Loading bonus results from Sleeper…")+"</div>";
  }
- const identity=isReady&&ME!=null?'<div class="identity desktopidentity">'+av(ME)+"<div><small>Viewing as</small><b>"+name(ME)+"</b></div></div>":"";
+ const identity=isReady?'<div class="identity nb-team-picker"><div class="grow"><label for="nbTeamSelect">Highlight a team</label><select id="nbTeamSelect"><option value="">All teams</option>'+Object.values(T).sort((a,b)=>Number(a.id)-Number(b.id)).map(t=>'<option value="'+esc(t.id)+'"'+(t.id===ME?" selected":"")+'>'+esc(t.name)+'</option>').join("")+'</select></div></div>':"";
  const html='<section class="hero"><div class="hero-main"><div class="eyebrow">The NUT FFL · 2026 season</div><h1>Weekly Bonus Games</h1><p>A different $25 cash prize every week, decided by Sleeper scores.</p></div>'+identity+"</section>"+crossnav("bonus")+body;
  const signature=html+"|"+mobile();
  if(signature===lastRender&&!force){updatePinned();return;}
@@ -458,7 +455,7 @@ function updatePinned(){
  const bottom=bar&&getComputedStyle(bar).display!=="none"?bar.getBoundingClientRect().top:innerHeight;
  if(b.top<Math.max(0,tabs.bottom)||b.bottom>bottom){
    const me=totals().find(r=>r.id===ME);
-   const html=av(ME)+'<span class="grow"><b>'+name(ME)+' · You</b><small>'+winCount(me.wins)+' wins · Jump to your row</small></span><span class="pv"><b>'+money(me.pay)+"</b></span>";
+   const html=av(ME)+'<span class="grow"><b>'+name(ME)+'</b><small>'+winCount(me.wins)+' wins · Jump to selected team</small></span><span class="pv"><b>'+money(me.pay)+"</b></span>";
    if(p.dataset.key!==html){p.innerHTML=html;p.dataset.key=html;}
    p.classList.add("show");
  }else p.classList.remove("show");
@@ -500,13 +497,13 @@ function pageChanged(){
  const active=!!panel&&panel.style.display!=="none"&&!!faabPage?.classList.contains("active");
  if(active){
    const crumb=document.getElementById("dsCrumb");
-   if(crumb)crumb.textContent="My Team / Sportsbook / Weekly Bonus Games";
+   if(crumb)crumb.textContent="Teams / Sportsbook / Weekly Bonus Games";
    render();
  }else closeDialog();
  updateOffsets();updatePinned();
 }
 window.addEventListener("ds-page-changed",()=>queueMicrotask(pageChanged));
-window.addEventListener("storage",e=>{if(e.key==="nutLeagueFaabIdentity_v1")render();});
+document.addEventListener("change",e=>{if(e.target&&e.target.id==="nbTeamSelect"){chosenTeam=e.target.value===""?null:Number(e.target.value);if(chosenTeam==null)state.filter=false;render(true);const sel=$("#nbTeamSelect");if(sel)sel.focus({preventScroll:true});}});
 document.addEventListener("change",e=>{if(e.target&&e.target.id)setTimeout(()=>render(),180);});
 
 async function loadLeague(){
