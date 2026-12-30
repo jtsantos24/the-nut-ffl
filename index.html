@@ -2634,7 +2634,8 @@ window.FIREBASE_CONFIG = {
       setDoc: fsMod.setDoc,
       updateDoc: fsMod.updateDoc,
       getDoc: fsMod.getDoc,
-      onSnapshot: fsMod.onSnapshot
+      onSnapshot: fsMod.onSnapshot,
+      writeBatch: fsMod.writeBatch
     };
     window.dispatchEvent(new Event("faab-firebase-ready"));
   }).catch(function(err){
@@ -7606,7 +7607,7 @@ let FAAB_FB = null; // {db, collection, doc, addDoc, setDoc, updateDoc, getDoc, 
 let FAAB_LOCAL_IDENTITY = null;
 let FAAB_WAGERS = [];
 let FAAB_LINE_OVERRIDES = {};
-let FAAB_MEMBERS = {}; // ownerId -> {team, passcodeHash}, Firebase mode only
+let FAAB_MEMBERS = {}; // ownerId -> {team} (passcode hashes are private, in faab_member_secrets), Firebase mode only
 const FAAB_UNLOCKED_HASH_CACHE = {};
 let FAAB_STARTING_BUDGET = 100;
 let FAAB_REAL_REMAINING = null; // {rosterId: number}, filled in once loadFaabBudgets() resolves
@@ -7672,6 +7673,30 @@ function faabForgetPasscodeHash(ownerId){
   try{ localStorage.removeItem(FAAB_PASSCODE_CACHE_PREFIX + ownerId); }catch(e){}
 }
 
+// ---- passcode lockdown helpers (Firebase mode) ----
+// Team passcode hashes live in faab_member_secrets/{ownerId}, which no browser can read.
+// Every authenticated write is sent as ONE atomic batch: a one-time
+// faab_write_proofs/{proofId} doc {ownerId, passcodeHash} plus the public doc, which carries
+// proofId and never passcodeHash. Firestore's rules accept the public doc only if the proof
+// written in the same batch carries the right hash for that team, so a wrong passcode fails
+// the whole batch with permission-denied and nothing is written.
+function faabNewProofId(){
+  if(window.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const arr = new Uint8Array(16);
+  crypto.getRandomValues(arr);
+  return Array.from(arr).map(function(b){ return b.toString(16).padStart(2, "0"); }).join("");
+}
+function faabProvenWrite(ownerId, hash, ref, data){
+  if(!FAAB_FB || typeof FAAB_FB.writeBatch !== "function") return Promise.reject(new Error("batch-unavailable"));
+  const proofId = faabNewProofId();
+  const batch = FAAB_FB.writeBatch(FAAB_FB.db);
+  batch.set(FAAB_FB.doc(FAAB_FB.db, "faab_write_proofs", proofId), {ownerId: ownerId, passcodeHash: hash});
+  const payload = Object.assign({}, data, {proofId: proofId});
+  delete payload.passcodeHash;
+  batch.set(ref, payload);
+  return batch.commit();
+}
+
 // One-time setup helper for the commissioner: once Firebase is configured and this page is
 // open on the real site (so TEAMS has loaded from Sleeper), open the browser console and run
 // faabSeedMembers() to create every team's shared betting identity with a random passcode.
@@ -7692,8 +7717,14 @@ window.faabSeedMembers = function(customCodes){
   const jobs = TEAMS.map(function(t){
     const code = (customCodes && customCodes[t.ownerId]) || randomCode();
     return faabHashPasscode(code).then(function(hash){
-      return FAAB_FB.setDoc(FAAB_FB.doc(FAAB_FB.db, "faab_members", t.ownerId), {team: t.team, passcodeHash: hash})
-        .then(function(){ results[t.team] = code; })
+      // Public member doc holds only the team name; the passcode hash goes to the private
+      // faab_member_secrets/{ownerId} doc (write-once, never readable by browsers).
+      return FAAB_FB.setDoc(FAAB_FB.doc(FAAB_FB.db, "faab_members", t.ownerId), {team: t.team})
+        .then(function(){
+          return FAAB_FB.setDoc(FAAB_FB.doc(FAAB_FB.db, "faab_member_secrets", t.ownerId), {passcodeHash: hash})
+            .then(function(){ results[t.team] = code; })
+            .catch(function(err){ results[t.team] = (err && err.code === "permission-denied") ? "ERROR: member created but passcode already set or refused -- check faab_member_secrets" : "ERROR (secret): " + err.message; });
+        })
         .catch(function(err){ results[t.team] = (err && err.code === "permission-denied") ? "(already set up -- unchanged)" : "ERROR: " + err.message; });
     });
   });
@@ -8023,13 +8054,14 @@ function executeWager(ctx){
     return;
   }
   // Firebase mode: the passcode hash is the actual gate -- Firestore's security rules check
-  // it server-side against the stored faab_members hash, not this JS, so a stale/wrong cached
-  // hash just fails the write cleanly rather than silently letting a bad bet through.
+  // it server-side (via the one-time faab_write_proofs doc written in the same batch) against
+  // the private faab_member_secrets hash, not this JS, so a stale/wrong cached hash just fails
+  // the write cleanly rather than silently letting a bad bet through.
   const hashPromise = ctx.rawPasscode ? faabHashPasscode(ctx.rawPasscode) : Promise.resolve(faabCachedPasscodeHash(ctx.ownerId));
   hashPromise.then(function(hash){
     if(!hash) return Promise.reject({code: "no-passcode"});
-    wager.passcodeHash = hash;
-    return FAAB_FB.addDoc(FAAB_FB.collection(FAAB_FB.db, "faab_wagers"), wager).then(function(){ return hash; });
+    const ref = FAAB_FB.doc(FAAB_FB.collection(FAAB_FB.db, "faab_wagers"));
+    return faabProvenWrite(ctx.ownerId, hash, ref, wager).then(function(){ return hash; });
   }).then(function(hash){
     faabRememberPasscodeHash(ctx.ownerId, hash);
     showBettingToast("Bet placed: " + ctx.amount + " FAAB on " + ctx.pickTeamName + " " + formatSpread(ctx.spread) + ".");
@@ -8882,9 +8914,10 @@ function showBoardToast(msg){
   BOARD_TOAST_TIMER = setTimeout(function(){ el.classList.remove("show"); }, 2600);
 }
 
-// The real gate is Firestore's own security rules (comparing this hash against the stored
-// hash on faab_members), exactly like FAAB betting -- runFn receives the hash to attach to
-// the write (or null in LOCAL mode, where there's no passcode at all).
+// The real gate is Firestore's own security rules (checking this hash, carried by the
+// one-time faab_write_proofs doc in the same batch, against the private faab_member_secrets
+// hash), exactly like FAAB betting -- runFn receives the hash to prove the write with (or
+// null in LOCAL mode, where there's no passcode at all).
 function boardRunGated(ownerId, runFn){
   if(!FAAB_FIREBASE_ENABLED){ runFn(null); return; }
   const cached = faabCachedPasscodeHash(ownerId);
@@ -8990,8 +9023,7 @@ function boardCastVote(proposalId, choice){
       return;
     }
     if(!hash){ showBoardToast("Enter your passcode first."); return; }
-    voteDoc.passcodeHash = hash;
-    FAAB_FB.setDoc(FAAB_FB.doc(FAAB_FB.db, "proposals", proposalId, "votes", identityTeam.ownerId), voteDoc).then(function(){
+    faabProvenWrite(identityTeam.ownerId, hash, FAAB_FB.doc(FAAB_FB.db, "proposals", proposalId, "votes", identityTeam.ownerId), voteDoc).then(function(){
       faabRememberPasscodeHash(identityTeam.ownerId, hash);
       showBoardToast("Vote recorded: " + boardChoiceLabel(choice) + ".");
     }).catch(function(err){
@@ -9058,8 +9090,7 @@ function boardSubmitProposal(){
       return;
     }
     if(!hash){ if(submitBtn) submitBtn.disabled = false; showBoardToast("Enter your passcode first."); return; }
-    proposal.passcodeHash = hash;
-    FAAB_FB.addDoc(FAAB_FB.collection(FAAB_FB.db, "proposals"), proposal).then(function(){
+    faabProvenWrite(identityTeam.ownerId, hash, FAAB_FB.doc(FAAB_FB.collection(FAAB_FB.db, "proposals")), proposal).then(function(){
       faabRememberPasscodeHash(identityTeam.ownerId, hash);
       if(submitBtn) submitBtn.disabled = false;
       hideProposalForm();
@@ -9168,8 +9199,7 @@ function boardSendChat(){
       return;
     }
     if(!hash){ if(sendBtn) sendBtn.disabled = false; showBoardToast("Enter your passcode first."); return; }
-    msg.passcodeHash = hash;
-    FAAB_FB.addDoc(FAAB_FB.collection(FAAB_FB.db, "chat_messages"), msg).then(function(){
+    faabProvenWrite(identityTeam.ownerId, hash, FAAB_FB.doc(FAAB_FB.collection(FAAB_FB.db, "chat_messages")), msg).then(function(){
       faabRememberPasscodeHash(identityTeam.ownerId, hash);
       input.value = "";
       if(sendBtn) sendBtn.disabled = false;

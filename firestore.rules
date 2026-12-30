@@ -1,0 +1,120 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Team passcode hashes live in faab_member_secrets (never readable by clients).
+    function secretHash(ownerId) {
+      return get(/databases/$(database)/documents/faab_member_secrets/$(ownerId)).data.passcodeHash;
+    }
+
+    // A write is proven when it carries the id of a faab_write_proofs doc that
+    //   (a) did NOT exist before this request, and
+    //   (b) exists after it (i.e. is created in the same atomic batch),
+    // and that proof names this owner and the owner's correct passcode hash.
+    // (a) stops anyone reusing a proofId copied from an earlier public doc.
+    function proven(ownerId, proofId) {
+      return ownerId is string
+        && proofId is string && proofId.size() > 0 && proofId.size() <= 64
+        && !exists(/databases/$(database)/documents/faab_write_proofs/$(proofId))
+        && getAfter(/databases/$(database)/documents/faab_write_proofs/$(proofId)).data.ownerId == ownerId
+        && getAfter(/databases/$(database)/documents/faab_write_proofs/$(proofId)).data.passcodeHash == secretHash(ownerId);
+    }
+
+    match /faab_members/{ownerId} {
+      allow read: if true;
+      allow create: if !exists(/databases/$(database)/documents/faab_members/$(ownerId))
+                    && request.resource.data.keys().hasOnly(['team'])
+                    && request.resource.data.team is string;
+      allow update, delete: if false;
+    }
+
+    match /faab_member_secrets/{ownerId} {
+      allow read: if false;
+      allow create: if !exists(/databases/$(database)/documents/faab_member_secrets/$(ownerId))
+                    && request.resource.data.keys().hasOnly(['passcodeHash'])
+                    && request.resource.data.passcodeHash is string
+                    && request.resource.data.passcodeHash.size() == 64;
+      allow update, delete: if false;
+    }
+
+    match /faab_write_proofs/{proofId} {
+      allow read: if false;
+      allow create: if request.resource.data.keys().hasOnly(['ownerId', 'passcodeHash'])
+                    && request.resource.data.ownerId is string
+                    && request.resource.data.passcodeHash is string
+                    && request.resource.data.passcodeHash == secretHash(request.resource.data.ownerId);
+      allow update, delete: if false;
+    }
+
+    match /faab_line_overrides/{key} {
+      allow read: if true;
+      allow write: if request.resource.data.value is number; // unchanged; tighten later
+    }
+
+    match /faab_wagers/{wagerId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(
+                        ['ownerId','week','pickRosterId','pickTeamName','oppRosterId',
+                         'oppTeamName','spread','amount','potentialPayout','status',
+                         'placedAt','proofId'])
+                    && !('passcodeHash' in request.resource.data)
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.amount is number
+                    && request.resource.data.amount > 0
+                    && proven(request.resource.data.ownerId, request.resource.data.proofId);
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+                       .hasOnly(['status','settledAt','finalPickScore','finalOppScore'])
+                    && resource.data.status == 'pending'
+                    && (request.resource.data.status == 'won' || request.resource.data.status == 'lost'
+                        || request.resource.data.status == 'push');
+      allow delete: if false;
+    }
+
+    match /gotw_picks/{pickId} {
+      allow read: if true;
+      allow create: if !exists(/databases/$(database)/documents/gotw_picks/$(pickId))
+                    && request.resource.data.keys().hasAll(['season','week','a','b'])
+                    && request.resource.data.week is number
+                    && request.resource.data.a is number
+                    && request.resource.data.b is number;
+      allow update, delete: if false;
+    }
+
+    match /proposals/{proposalId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(
+                        ['ownerId','team','title','body','createdAt','status','proofId'])
+                    && !('passcodeHash' in request.resource.data)
+                    && request.resource.data.status == 'open'
+                    && request.resource.data.title is string
+                    && request.resource.data.title.size() > 0
+                    && request.resource.data.title.size() <= 120
+                    && request.resource.data.body is string
+                    && request.resource.data.body.size() <= 2000
+                    && proven(request.resource.data.ownerId, request.resource.data.proofId);
+      allow update, delete: if false;
+
+      match /votes/{ownerId} {
+        allow read: if true;
+        allow create, update: if request.resource.data.keys().hasAll(['choice','team','votedAt','proofId'])
+                              && !('passcodeHash' in request.resource.data)
+                              && (request.resource.data.choice == 'yes'
+                                  || request.resource.data.choice == 'no'
+                                  || request.resource.data.choice == 'abstain')
+                              && proven(ownerId, request.resource.data.proofId);
+        allow delete: if false;
+      }
+    }
+
+    match /chat_messages/{messageId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['ownerId','team','text','sentAt','proofId'])
+                    && !('passcodeHash' in request.resource.data)
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() > 0
+                    && request.resource.data.text.size() <= 500
+                    && proven(request.resource.data.ownerId, request.resource.data.proofId);
+      allow update, delete: if false;
+    }
+  }
+}
