@@ -487,6 +487,12 @@
     grid-column:1 / -1; display:flex; align-items:center; justify-content:center; gap:4px;
     font-size:clamp(7px, 9cqw, 15px); margin-top:0; text-align:center;
   }
+  .keydates-overlay .cd-draft-tbd{
+    grid-column:1 / -1; align-self:center; justify-self:center;
+    padding:.35em .8em; border-radius:6px; background:rgba(5,16,32,.94);
+    color:#f4f1e8; font-family:'Teko', sans-serif; font-size:clamp(11px, 10cqw, 24px);
+    line-height:1.2; text-align:center; white-space:nowrap;
+  }
   /* ---- Mobile variant: keydates-banner-mobile.webp (1024x1536) stacks the same 4 panels
      vertically instead of side-by-side, so each column becomes a full-width row and its own
      box band sits at a different top% down the tall image -- swapped in below 640px via the
@@ -765,6 +771,22 @@
   }
   .draft-order-table th{color:var(--chalk-faint); font-size:11px; text-transform:uppercase; letter-spacing:1px;}
   .payout-table td:nth-child(2){color:var(--gold); font-family:'Teko', sans-serif; font-size:17px;}
+
+  #section-constitution .const-subtitle{margin:18px 0 8px; font-family:'Teko', sans-serif; font-size:19px; font-weight:600; color:var(--chalk);}
+  #section-constitution .const-olist, #section-constitution .const-ulist{margin-bottom:10px;}
+  #section-constitution .constitution-table-scroll{max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; margin:12px 0;}
+  #section-constitution .constitution-table{width:100%; border-collapse:collapse; font-size:13px; margin:0;}
+  #section-constitution .constitution-table td, #section-constitution .constitution-table th{
+    padding:8px 12px; border-bottom:1px solid var(--line-soft); text-align:left; vertical-align:top;
+  }
+  #section-constitution .constitution-table th{
+    padding:8px 12px; color:var(--chalk-faint); font-size:11px; text-transform:uppercase; letter-spacing:.5px;
+  }
+  @media (max-width:640px){
+    #section-constitution .constitution-table td, #section-constitution .constitution-table th{
+      padding:7px 4px; font-size:12px; letter-spacing:0;
+    }
+  }
 
   /* ---------- TEAMS ---------- */
   .teams-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:14px;}
@@ -2460,11 +2482,11 @@
       <h2 class="panel-title sr-only">Key Dates &amp; League Info</h2>
       <div class="keydates-media">
         <picture>
-          <source media="(max-width:640px)" srcset="keydates-banner-mobile.webp">
-          <img class="keydates-header-img" src="keydates-banner.webp" alt="Key Dates &amp; League Info &mdash; Draft Day May 2, 2027, Trade Deadline Week 13, Rivalry Week Weeks 5 &amp; 10, Playoffs Begin Week 15">
+          <source media="(max-width:640px)" srcset="keydates-banner-mobile.webp?v=draft-tbd">
+          <img class="keydates-header-img" src="keydates-banner.webp?v=draft-tbd" alt="Key Dates &amp; League Info &mdash; Draft date TBD, Trade Deadline Week 13, Rivalry Week Weeks 5 &amp; 10, Playoffs Begin Week 15">
         </picture>
         <div class="keydates-overlay">
-          <div class="keydates-col keydates-col-draft"><div class="keydate-countdown" id="cd-draftDay"></div></div>
+          <div class="keydates-col keydates-col-draft"><div class="keydate-countdown" id="cd-draftDay"><div class="cd-draft-tbd">Draft date TBD</div></div></div>
           <div class="keydates-col keydates-col-trade"><div class="keydate-countdown" id="cd-tradeDeadline"></div></div>
           <div class="keydates-col keydates-col-rivalry"><div class="keydate-countdown" id="cd-rivalryWeek"></div></div>
           <div class="keydates-col keydates-col-playoffs"><div class="keydate-countdown" id="cd-playoffsBegin"></div></div>
@@ -2750,87 +2772,127 @@
 
   <div class="section" id="section-constitution">
     <div class="panel">
-      <h2 class="panel-title">The NUT Fantasy Football Constitution</h2>
+      <h2 class="panel-title">The NUT Fantasy Football Constitution &mdash; 2026 Season</h2>
       <p class="panel-sub">Click any article to expand it.</p>
-
+      <p class="panel-sub"><em>This revised constitution is effective immediately and applies to the 2026 season.</em></p>
       <details class="const-article" open>
         <summary>Article I &mdash; League Officers</summary>
         <div class="const-body">
-          <p>League officers are available if you have any questions or need assistance. If your question is about a feature of the hosting platform itself, please use their support resources first. For league-specific issues, contact the commissioner first, then a co-commissioner. If your issue is time-sensitive (e.g. a roster move and you have no internet access) and no officer is reachable, post on the league message board so the request is timestamped and can be honored retroactively.</p>
-          <table class="officers-table">
-            <tr><td>League Commissioner</td><td>Josef Santos</td><td>tnutffl@gmail.com</td></tr>
-            <tr><td>Co-commissioner</td><td>Leland Mann</td><td></td></tr>
-          </table>
+          <p>League officers are available if you have any questions or need assistance. If your question is about a feature of the hosting platform itself, please use their support resources first. For league-specific issues, contact the commissioner first, then the co-commissioner. If your issue is time-sensitive (e.g. a roster move and you have no internet access) and no officer is reachable, post on the league message board so the request is timestamped and can be honored retroactively.</p>
+          <div class="constitution-table-scroll"><table class="constitution-table officers-table">
+            <thead><tr><th scope="col">Role</th><th scope="col">Name</th><th scope="col">Contact</th></tr></thead>
+            <tbody>
+              <tr><td>League Commissioner</td><td>Josef Santos</td><td>tnutffl@gmail.com</td></tr>
+              <tr><td>Co-commissioner</td><td>Leland Mann</td><td></td></tr>
+            </tbody>
+          </table></div>
         </div>
       </details>
 
       <details class="const-article">
         <summary>Article II &mdash; League Entry &amp; Other Fees</summary>
         <div class="const-body">
-          <p><strong>Entry fee: $130 total per team</strong> &mdash; $85 toward the end-of-year payout, $20 toward the championship trophy, and $25 toward weekly prizes (14 weeks &times; ~$1.79/week).</p>
-          <p>The last-placed team in the Loser bracket pays the trophy engraving fee and must fly a "loser flag" (to be determined) at their home for the full offseason. This exists to keep every manager engaged for the whole season.</p>
+          <p>The entry fee is <strong>$130 total per team</strong>. Across all 12 teams, the league collects <strong>$1,560</strong>, which is split between the end-of-year payouts and weekly prizes. No portion of the entry fee is set aside for the championship trophy.</p>
+          <ul class="const-ulist">
+            <li><strong>$1,210</strong> toward the end-of-year payouts (1st, 2nd, and 3rd place).</li>
+            <li><strong>$350</strong> toward weekly prizes ($25 for each of the 14 regular-season weeks).</li>
+          </ul>
+          <p>The winner of the Loser bracket final pays the trophy engraving fee and must fly a &quot;loser flag&quot; at their home for the full offseason. This exists to keep every manager engaged for the whole season.</p>
         </div>
       </details>
 
       <details class="const-article">
         <summary>Article III &mdash; Prize Payout Structure</summary>
         <div class="const-body">
-          <p>Cash prizes go to the top 3 finishers in the Championship bracket, plus a weekly cash prize for the highest score of the week during the regular season.</p>
-          <table class="payout-table">
-            <tr><td>1st place</td><td>$780.00</td><td>64.5%</td></tr>
-            <tr><td>2nd place</td><td>$300.00</td><td>24.8%</td></tr>
-            <tr><td>3rd place</td><td>$130.00</td><td>10.7%</td></tr>
-            <tr><td>Weekly prize (&times;14 weeks)</td><td>$25.00/wk</td><td>$350 total</td></tr>
-          </table>
-          <p class="const-note">Amounts above are the target payouts pending full fee collection; the listed percentages apply if entry fees aren't fully collected.</p>
+          <p>Cash prizes go to the top 3 finishers in the Championship bracket, plus a $25 weekly cash prize to the winner of each weekly bonus game during the regular season (Weeks 1–14).</p>
+          <div class="constitution-table-scroll"><table class="constitution-table payout-table">
+            <thead><tr><th scope="col">Prize</th><th scope="col">Amount</th><th scope="col">Share of end-of-year payouts</th></tr></thead>
+            <tbody>
+              <tr><td>1st place</td><td>$780</td><td>64.5%</td></tr>
+              <tr><td>2nd place</td><td>$300</td><td>24.8%</td></tr>
+              <tr><td>3rd place</td><td>$130</td><td>10.7%</td></tr>
+              <tr><td>Weekly prize (×14 weeks)</td><td>$25 per week ($350 total)</td><td>—</td></tr>
+              <tr><td><strong>Total</strong></td><td><strong>$1,560</strong></td><td></td></tr>
+            </tbody>
+          </table></div>
+          <h3 class="const-subtitle">Weekly Bonus Games</h3>
+          <div class="constitution-table-scroll"><table class="constitution-table">
+            <thead><tr><th scope="col">Week</th><th scope="col">Bonus game</th><th scope="col">Winning condition</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>Bench Warmer</td><td>Most points by a player on your bench.</td></tr>
+              <tr><td>2</td><td>Match Up Blue</td><td>Highest team score in a loss.</td></tr>
+              <tr><td>3</td><td>Beast Mode</td><td>Most points by an active RB.</td></tr>
+              <tr><td>4</td><td>Lucky Duck</td><td>Lowest team score in a win.</td></tr>
+              <tr><td>5</td><td>The Sheriff</td><td>Most points by an active QB.</td></tr>
+              <tr><td>6</td><td>Photo Finish</td><td>Narrowest margin of victory.</td></tr>
+              <tr><td>7</td><td>The Flex</td><td>Most total points in your FLEX position.</td></tr>
+              <tr><td>8</td><td>Nice Hands</td><td>Most points by an active WR.</td></tr>
+              <tr><td>9</td><td>Blowout</td><td>Largest margin of victory.</td></tr>
+              <tr><td>10</td><td>Bad Beat</td><td>Narrowest margin of defeat.</td></tr>
+              <tr><td>11</td><td>One-Two Punch</td><td>Highest combined total of your RB1 and RB2 positions.</td></tr>
+              <tr><td>12</td><td>Pick Six</td><td>Most points by an active IDP.</td></tr>
+              <tr><td>13</td><td>Tighty Whites</td><td>Most points by an active TE.</td></tr>
+              <tr><td>14</td><td>Points Against Champ</td><td>Team with the highest season total points against.</td></tr>
+            </tbody>
+          </table></div>
+          <p>There are no weekly cash prizes during the playoffs. Amounts above are the target payouts pending full fee collection; the listed percentages apply to the end-of-year payouts if entry fees aren&#x27;t fully collected.</p>
         </div>
       </details>
 
       <details class="const-article">
-        <summary>Article IV &mdash; Late Payments</summary>
+        <summary>Article IV &mdash; Payment</summary>
         <div class="const-body">
-          <p>Any weekly prize won by a team that hasn't paid its entry fee is forfeited and rolled into the Champion's payout. Teams unpaid by the league deadline are expelled immediately &mdash; no grace period. The commissioner manages the vacated team until a new owner is found and approved by the league.</p>
+          <p>Each team must pay its $130 entry fee no later than <strong>one week after the end of the 2026 season</strong> (one week after the end of Week 17). In future seasons, the entry fee is likewise due no later than one week after the end of Week 17. Managers may pay earlier if they choose.</p>
+          <p>Transaction fees accumulated during the season are due by the same deadline. A team still unpaid after the deadline is expelled immediately, with no grace period. The commissioner manages the vacated team until a new owner is found and approved by the league.</p>
         </div>
       </details>
 
       <details class="const-article">
         <summary>Article V &mdash; Playoff Configuration</summary>
         <div class="const-body">
-          <p>6-team Championship playoff, seeded by record then total points. The Championship bracket runs Weeks 15&ndash;16. A parallel 6-team Loser bracket runs through Week 17, and its final standings set next year's top 6 draft positions.</p>
+          <p>The regular season runs from Week 1 through Week 14. After Week 14, the top 6 teams in the overall league standings enter the Championship bracket and the other 6 teams enter the Loser bracket.</p>
+          <p>Both brackets run from <strong>Week 15 through Week 17</strong>, with one-week rounds.</p>
+          <div class="constitution-table-scroll"><table class="constitution-table">
+            <thead><tr><th scope="col">Week</th><th scope="col">Games</th></tr></thead>
+            <tbody>
+              <tr><td>Week 15</td><td>First-round games; the top two seeds in each bracket receive a bye</td></tr>
+              <tr><td>Week 16</td><td>Semifinals, plus the game deciding 5th and 6th place in each bracket</td></tr>
+              <tr><td>Week 17</td><td>Final games for 1st and 2nd place and for 3rd and 4th place in each bracket</td></tr>
+            </tbody>
+          </table></div>
+          <p>Playoff teams are seeded by record, then by total points scored.</p>
         </div>
       </details>
 
       <details class="const-article">
         <summary>Article VI &mdash; Draft Order Determination</summary>
         <div class="const-body">
-          <p>Next year's draft order is set by this year's playoff results:</p>
-          <table class="draft-order-table">
-            <tr><th>Loser bracket finish</th><th>Draft slot</th></tr>
-            <tr><td>1st</td><td>1</td></tr><tr><td>2nd</td><td>2</td></tr><tr><td>3rd</td><td>3</td></tr>
-            <tr><td>4th</td><td>4</td></tr><tr><td>5th</td><td>5</td></tr><tr><td>6th</td><td>6</td></tr>
-          </table>
-          <table class="draft-order-table">
-            <tr><th>Championship bracket finish</th><th>Draft slot</th></tr>
-            <tr><td>Champion</td><td>12</td></tr><tr><td>2nd</td><td>11</td></tr><tr><td>3rd</td><td>10</td></tr>
-            <tr><td>4th</td><td>9</td></tr><tr><td>5th</td><td>8</td></tr><tr><td>6th</td><td>7</td></tr>
-          </table>
-          <p>New teams slot into the 12th pick, adjusting existing owners accordingly.</p>
+          <p>Next year&#x27;s draft order is set by this year&#x27;s playoff results. The Loser bracket sets picks 1–6, and the Championship bracket sets picks 7–12, with the champion picking 12th.</p>
+          <div class="constitution-table-scroll"><table class="constitution-table draft-order-table">
+            <thead><tr><th scope="col">Loser bracket finish</th><th scope="col">Draft slot</th><th scope="col">Championship bracket finish</th><th scope="col">Draft slot</th></tr></thead>
+            <tbody>
+              <tr><td>1st</td><td>1</td><td>6th</td><td>7</td></tr>
+              <tr><td>2nd</td><td>2</td><td>5th</td><td>8</td></tr>
+              <tr><td>3rd</td><td>3</td><td>4th</td><td>9</td></tr>
+              <tr><td>4th</td><td>4</td><td>3rd</td><td>10</td></tr>
+              <tr><td>5th</td><td>5</td><td>2nd</td><td>11</td></tr>
+              <tr><td>6th</td><td>6</td><td>Champion</td><td>12</td></tr>
+            </tbody>
+          </table></div>
+          <p>A replacement manager who takes over an existing team keeps that team&#x27;s earned draft slot. Only a brand-new expansion team slots into the 12th pick, adjusting existing owners accordingly. If there are several new expansion teams, they take the last slots in an order decided by the commissioner. If a draft pick is traded, the team that owns the pick uses it.</p>
         </div>
       </details>
 
       <details class="const-article">
-        <summary>Article VII &mdash; Trades</summary>
+        <summary>Article VII &mdash; Trades and Waivers</summary>
         <div class="const-body">
-          <ol class="const-olist">
-            <li>Transaction fees: $1 per waiver/free-agent move, $2 per trade &mdash; goes to the league bank for draft-day food and drinks.</li>
-            <li>Trades can be made between any managers within the hosting platform's rules.</li>
-            <li>Once all parties accept, a trade can't be reversed due to injury, suspension, or other bad luck. It can only be voided if both parties agree before it's officially granted.</li>
-            <li>Every other manager gets 24 hours to vote to veto a completed trade, but must give the commissioner a valid reason.</li>
-            <li>Valid veto reasons: (a) the players traded aren't of comparable value given position and team needs, or (b) the trade doesn't improve both teams.</li>
-            <li>If 60%+ of valid votes oppose the trade, it's voided. Managers involved in the trade don't vote.</li>
-            <li>Traded players can't be traded back for 3 game weeks (no short-term loans).</li>
-            <li>Trade deadline: Week 13.</li>
-          </ol>
+          <p><strong>Transaction fees:</strong> $1 per waiver or free-agent pickup, and $1 per team ($2 total) per trade. Releasing a player without picking up another player is free. Transaction fees go to the league bank for draft-day food and drinks.</p>
+          <p><strong>Waivers:</strong> Each team receives a <strong>4,000 FAAB</strong> budget for the season in Sleeper. Managers submit bids to claim players on waivers, with a minimum bid of 0. Equal bids are decided by waiver priority. FAAB is league play currency and is separate from the cash transaction fees.</p>
+          <p><strong>Trades:</strong> Trades can be made between any managers within Sleeper&#x27;s rules. Managers may trade players and draft picks, including picks for future seasons.</p>
+          <p>There is <strong>no league veto vote</strong>. Accepted trades have no review period and are processed by Sleeper. The commissioner may still act on collusion under Rules &amp; Ethics.</p>
+          <p>Once all parties accept, a trade can&#x27;t be reversed due to injury, suspension, or other bad luck. It can only be voided if both parties agree before it&#x27;s officially granted.</p>
+          <p>Traded players can&#x27;t be traded back for 3 game weeks (no short-term loans).</p>
+          <p><strong>Trade deadline:</strong> Week 13.</p>
         </div>
       </details>
 
@@ -2851,27 +2913,79 @@
       <details class="const-article">
         <summary>Article X &mdash; League Format</summary>
         <div class="const-body">
+          <p>The league is a <strong>12-team dynasty league</strong> hosted on Sleeper. Teams carry their rosters over from season to season.</p>
+          <p>The league has no divisions.</p>
+          <p>Each roster has <strong>40 players: 16 starters and 24 bench players</strong>, plus 10 separate IR slots. There are no taxi squad slots.</p>
+          <p><strong>Starting lineup (16):</strong></p>
           <ul class="const-ulist">
-            <li>12 teams across two divisions: <strong>NUT Federation</strong> and <strong>Water SAC Alliance</strong>.</li>
-            <li>27-man rosters: 14 starters (1 QB, 2 RB, 3 WR, 1 TE, 1 FLEX (W/R/T), 1 FLEX (Q/W/R/T), 2 DL, 1 LB, 2 DB), 10 bench, 3 taxi, 5 IR (IR slot requires actual IR designation, not just "injured").</li>
+            <li>1 QB</li>
+            <li>2 RB</li>
+            <li>2 WR</li>
+            <li>1 TE</li>
+            <li>2 FLEX (W/R/T)</li>
+            <li>1 Superflex (Q/W/R/T)</li>
+            <li>2 DL</li>
+            <li>2 LB</li>
+            <li>2 DB</li>
+            <li>1 IDP FLEX (DL/LB/DB)</li>
           </ul>
+          <p><strong>Bench:</strong> 24 players.</p>
+          <p><strong>Taxi squad:</strong> None.</p>
+          <p><strong>IR:</strong> 10 slots, separate from the 40-player roster. An IR slot requires an actual IR designation, not just &quot;injured.&quot;</p>
+          <p>Managers set their own lineups each week. There are no games against the league median.</p>
+          <h3 class="const-subtitle">Scoring</h3>
+          <div class="constitution-table-scroll"><table class="constitution-table">
+            <thead><tr><th scope="col">Offense</th><th scope="col">Points</th></tr></thead>
+            <tbody>
+              <tr><td>Passing yards</td><td>0.04 per yard (1 per 25 yards)</td></tr>
+              <tr><td>Passing touchdown</td><td>4</td></tr>
+              <tr><td>Interception thrown</td><td>-1</td></tr>
+              <tr><td>Rushing or receiving yards</td><td>0.1 per yard (1 per 10 yards)</td></tr>
+              <tr><td>Reception</td><td>0.5</td></tr>
+              <tr><td>Rushing or receiving touchdown</td><td>6</td></tr>
+              <tr><td>Two-point conversion</td><td>2</td></tr>
+              <tr><td>Fumble lost</td><td>-2</td></tr>
+            </tbody>
+          </table></div>
+          <div class="constitution-table-scroll"><table class="constitution-table">
+            <thead><tr><th scope="col">Individual defensive player</th><th scope="col">Points</th></tr></thead>
+            <tbody>
+              <tr><td>Solo tackle</td><td>1.5</td></tr>
+              <tr><td>Assisted tackle</td><td>0.75</td></tr>
+              <tr><td>Tackle for loss</td><td>2</td></tr>
+              <tr><td>Sack</td><td>4</td></tr>
+              <tr><td>Quarterback hit</td><td>1</td></tr>
+              <tr><td>Interception</td><td>5</td></tr>
+              <tr><td>Pass defended</td><td>1.5</td></tr>
+              <tr><td>Forced fumble</td><td>4</td></tr>
+              <tr><td>Fumble recovery</td><td>4</td></tr>
+              <tr><td>Defensive touchdown</td><td>6</td></tr>
+              <tr><td>Blocked kick</td><td>3</td></tr>
+              <tr><td>Safety</td><td>2</td></tr>
+            </tbody>
+          </table></div>
         </div>
       </details>
 
       <details class="const-article">
         <summary>Article XI &mdash; The Draft</summary>
         <div class="const-body">
-          <p>Draft date/time: Sunday, May 2, 2027 at 12:00 PM ET. The commissioner arranges draft-day logistics on the hosting platform. It's each manager's responsibility to attend or set up an autodraft. Snake draft order: 1&ndash;12, then 12&ndash;1, repeating for 28 rounds. Each pick has a 1.5-minute clock; if time expires, a player is auto-selected and the pick passes. Free agency opens immediately after the draft. Draft order is decided by an activity set by the commissioner beforehand.</p>
+          <p>The annual rookie draft is <strong>typically held one week after the NFL draft</strong>. The commissioner announces the exact date and time and arranges draft-day logistics on Sleeper. It is each manager&#x27;s responsibility to attend or set up an autodraft.</p>
+          <p>The draft is a <strong>4-round linear rookie draft</strong> (48 picks). Every round follows the same order, from slot 1 through slot 12, using the draft order set in Article VI and accounting for any traded picks.</p>
+          <p>Each pick has a <strong>1.5-minute clock</strong>; if time expires, a player is auto-selected and the pick passes.</p>
+          <p>Free agency opens immediately after the draft. Managers may also add players during the offseason.</p>
         </div>
       </details>
 
       <details class="const-article">
         <summary>Rules &amp; Ethics</summary>
         <div class="const-body">
-          <p>Any rule violation may cost you your entry fee and prize eligibility &mdash; no refunds. Keep it competitive but fun.</p>
-          <p><strong>1. No collusion.</strong> Banter is encouraged, but play it straight. Collusion includes: loaning players, intentionally starting a weakened lineup, or giving a player away in an obviously one-sided trade (especially once you're out of contention). The commissioner rules on collusion accusations.</p>
-          <p><strong>2. Inactivity.</strong> After 3 inactive game weeks, a commissioner will reach out; a 1-week grace period follows, then removal from the league. Inactivity means fielding a lineup with injured/unavailable players when better options exist on your bench &mdash; unless your only healthy options are simply weaker. A replacement manager is voted in unanimously by the other owners, and the removed manager forfeits prize money and entry fee. If you'll be away for multiple weeks, give the commissioners a heads up.</p>
-          <p><strong>3. Group chat.</strong> No rules &mdash; all-out trash talk is encouraged.</p>
+          <p>Any rule violation may cost you your entry fee and prize eligibility — no refunds. Keep it competitive but fun.</p>
+          <ol class="const-olist">
+            <li><strong>No collusion.</strong> Banter is encouraged, but play it straight. Collusion includes: loaning players, intentionally starting a weakened lineup, or giving a player away in an obviously one-sided trade (especially once you&#x27;re out of contention). The commissioner rules on collusion accusations.</li>
+            <li><strong>Inactivity.</strong> After 3 inactive game weeks, a commissioner will reach out; a 1-week grace period follows, then removal from the league. Inactivity means fielding a lineup with injured/unavailable players when better options exist on your bench — unless your only healthy options are simply weaker. A replacement manager is voted in unanimously by the other owners, and the removed manager forfeits prize money and entry fee. If you&#x27;ll be away for multiple weeks, give the commissioners a heads up.</li>
+            <li><strong>Group chat.</strong> No rules — all-out trash talk is encouraged.</li>
+          </ol>
         </div>
       </details>
 
@@ -2908,7 +3022,10 @@
         <tbody id="ledgerBody"></tbody>
       </table></div>
       <p class="const-note" style="margin-top:10px;">
-        League Dues shows the standard $130 entry fee structure ($85 end-of-year, $20 championship, $25 weekly prizes) for every team, not individual payment status &mdash; this site has no payment system, so it can't confirm who has actually paid. Transaction Tax ($2/trade, $1/waiver move) goes to the League Bank shown above, and Weekly Bonus Total ($25 per bonus game won) &mdash; both live from this season's real Sleeper data. Betting Ledger is each team's net FAAB from the FAAB Betting Lines game &mdash; play money, not real dollars. Projected Payout estimates the Championship-bracket prize (1st $780 &middot; 2nd $300 &middot; 3rd $130) from today's regular-season standing; it's a snapshot, not a playoff prediction, since the actual champion is decided by the bracket, not regular-season record.
+        League Dues shows the standard $130 entry fee for every team, not individual payment status &mdash; this site has no payment system, so it can't confirm who has actually paid. Across all 12 teams, the league collects $1,560: $1,210 toward end-of-year payouts and $350 toward weekly bonus games ($25 for each of the 14 regular-season weeks). No portion of the entry fee is set aside for the championship trophy. Transaction Tax ($1 per team ($2 total) per trade; $1/waiver move) goes to the League Bank shown above, and Weekly Bonus Total ($25 per bonus game won) &mdash; both live from this season's real Sleeper data. Betting Ledger is each team's net FAAB from the FAAB Betting Lines game &mdash; play money, not real dollars. Projected Payout estimates the Championship-bracket prize (1st $780 &middot; 2nd $300 &middot; 3rd $130) from today's regular-season standing; it's a snapshot, not a playoff prediction, since the actual champion is decided by the bracket, not regular-season record.
+      </p>
+      <p class="const-note" id="ledgerTradeFeeNote" style="margin-top:10px;">
+        Trade fee: $1 per team ($2 total) per trade, applied to every completed trade in the 2026 season.
       </p>
     </div>
   </div>
@@ -4975,12 +5092,12 @@ function renderHeadToHead(ownerId){
 }
 
 // ---------- SEASON TRANSACTIONS (trades + waiver/FA moves) ----------
-// Rates match Constitution Article "League Fees": $2 per trade, $1 per waiver/free-agent
-// move. (Previously both were charged at $1 here, out of sync with the Constitution's own
-// stated $2/trade rate -- fixed so every trade/waiver count times its own rate.)
-const TRANSACTION_FEE_TRADE = 2;
+// Rates match Constitution Article VII: $1 per team ($2 total) per trade, $1 per waiver/free-agent move.
+// Trade fee: $1 per team ($2 total) per trade.
+const TRANSACTION_FEE_TRADE = 1;
 const TRANSACTION_FEE_WAIVER = 1;
 let TRANSACTION_STATS = null;
+let TRANSACTION_TRADE_COUNT = 0;
 
 function transactionTaxTotal(stats){
   return stats.trades * TRANSACTION_FEE_TRADE + stats.waivers * TRANSACTION_FEE_WAIVER;
@@ -4996,6 +5113,7 @@ function loadTransactionStats(){
   }
   Promise.all(requests).then(function(weeks){
     const stats = {};
+    let tradeCount = 0;
     TEAMS.forEach(function(t){ stats[t.rosterId] = {trades:0, waivers:0}; });
 
     weeks.forEach(function(txns){
@@ -5004,6 +5122,7 @@ function loadTransactionStats(){
         if(tx.status !== "complete") return;
         const rosterIds = tx.roster_ids || [];
         if(tx.type === "trade"){
+          tradeCount++;
           rosterIds.forEach(function(rid){
             if(!stats[rid]) stats[rid] = {trades:0, waivers:0};
             stats[rid].trades++;
@@ -5027,6 +5146,7 @@ function loadTransactionStats(){
     });
 
     TRANSACTION_STATS = stats;
+    TRANSACTION_TRADE_COUNT = tradeCount;
     const detail = document.getElementById("teamDetail");
     if(detail && detail.classList.contains("active")){
       const name = document.getElementById("tdName").textContent;
@@ -5059,7 +5179,7 @@ function renderTransactions(rosterId){
 
   el.innerHTML =
     '<div class="alltime-title">2026 transaction tax</div>' +
-    '<p class="panel-sub" style="margin:-4px 0 12px;">$2 per trade, $1 per waiver/free-agent move &mdash; goes to the League Bank.</p>' +
+    '<p class="panel-sub" style="margin:-4px 0 12px;">$1 per team ($2 total) per trade, $1 per waiver/free-agent move &mdash; goes to the League Bank.</p>' +
     '<div class="alltime-summary">' +
       '<div><div class="num">' + s.trades + '</div><div class="lbl">Trades</div></div>' +
       '<div><div class="num">' + s.waivers + '</div><div class="lbl">Waiver/FA moves</div></div>' +
@@ -5217,14 +5337,13 @@ function renderLedger(){
     if(TRANSACTION_STATS === "error"){
       bankSummary.style.display = "none";
     } else {
-      let bankTotal = 0, bankTrades = 0, bankWaivers = 0;
+      let bankTotal = 0, bankWaivers = 0;
       Object.values(TRANSACTION_STATS).forEach(function(s){
         bankTotal += transactionTaxTotal(s);
-        bankTrades += s.trades;
         bankWaivers += s.waivers;
       });
       document.getElementById("ledgerBankTotal").textContent = "$" + bankTotal.toFixed(0);
-      document.getElementById("ledgerBankTrades").textContent = bankTrades;
+      document.getElementById("ledgerBankTrades").textContent = TRANSACTION_TRADE_COUNT;
       document.getElementById("ledgerBankWaivers").textContent = bankWaivers;
       bankSummary.style.display = "";
     }
@@ -6962,7 +7081,7 @@ window.addEventListener("popstate", function(e){
   if(state.team) showTeamDetail(state.team);
 });
 
-if(!["#power", "#power/lines", "#power-rankings"].includes(window.location.hash)){
+if(!["#power", "#power/lines", "#power-rankings", "#constitution", "#ledger"].includes(window.location.hash)){
   safeHistoryReplace({section: "home"}, "#home");
 }
 
@@ -10125,11 +10244,6 @@ const NFL_2026_KICKOFFS = {
   week15: new Date("2026-12-17T20:15:00-05:00")
 };
 
-// 2027 rookie/startup draft day -- Sunday, May 2, 2027, noon ET (EDT is in effect by May).
-// Update this alongside the Constitution's "Draft date/time" line if the commissioner
-// locks in a different start time.
-const DRAFT_DAY_2027 = new Date("2027-05-02T12:00:00-04:00");
-
 function pickRivalryCountdownTarget(){
   const now = new Date();
   if(now < NFL_2026_KICKOFFS.week5) return {date: NFL_2026_KICKOFFS.week5, label: "Week 5"};
@@ -10139,7 +10253,6 @@ function pickRivalryCountdownTarget(){
 
 function keyDateCountdownConfigs(){
   return [
-    {id: "cd-draftDay", date: DRAFT_DAY_2027, doneText: "Draft Day is here! 🏈"},
     {id: "cd-tradeDeadline", date: NFL_2026_KICKOFFS.week13, doneText: "Deadline has passed"},
     {id: "cd-rivalryWeek", target: pickRivalryCountdownTarget, doneText: "Rivalry Week has wrapped"},
     {id: "cd-playoffsBegin", date: NFL_2026_KICKOFFS.week15, doneText: "Playoffs are underway"}

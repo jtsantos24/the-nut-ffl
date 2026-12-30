@@ -401,6 +401,12 @@
     document.getElementById("dsDrawerBackdrop")?.classList.add("open");
   }
 
+  function aliasForSubTab(subKey) {
+    if (subKey === "records-constitution") return "constitution";
+    if (subKey === "nutcast-ledger") return "ledger";
+    return null;
+  }
+
   function navigate(targetKey, subOverride, skipHash) {
     const mapped = LEGACY_MAP[targetKey] || { page: PAGE_META[targetKey] ? targetKey : "home", sub: null };
     const pageKey = mapped.page;
@@ -437,7 +443,8 @@
         const rb = pageKey === "records" && window.NutRecords && window.NutRecords.getHistory
           ? window.NutRecords.getHistory() : null;
         const prev = history.state;
-        const url = (pageKey === "standings" && subKey === "standings-power") ? "#power" : "#" + pageKey + (rb && rb.view && rb.view !== "contents"
+        const alias = aliasForSubTab(subKey);
+        const url = alias ? "#" + alias : (pageKey === "standings" && subKey === "standings-power") ? "#power" : "#" + pageKey + (rb && rb.view && rb.view !== "contents"
           ? (rb.view === "detail" ? "/rec/" + rb.recordId : "/ch/" + rb.chapterId) : "");
         const st = { ds: true, page: pageKey, sub: subKey || null, rb };
         if (prev && prev.ds && prev.page === pageKey && (prev.sub || null) === (subKey || null)) {
@@ -1034,7 +1041,7 @@
 
     mount.innerHTML =
       '<div class="ds-grid-3">' +
-        '<div class="ds-card"><div class="ds-eyebrow">2026 Trades</div><div style="font-size:28px;font-weight:700;color:var(--ds-gold-hi)">' + tradesCount + '</div><div style="font-size:12px;color:var(--ds-slate)">$2 league tax per trade</div></div>' +
+        '<div class="ds-card"><div class="ds-eyebrow">2026 Trades</div><div style="font-size:28px;font-weight:700;color:var(--ds-gold-hi)">' + tradesCount + '</div><div style="font-size:12px;color:var(--ds-slate)">$1 per team ($2 total) per trade</div></div>' +
         '<div class="ds-card"><div class="ds-eyebrow">Waiver Claims</div><div style="font-size:28px;font-weight:700;color:#4ade80">' + waiversCount + '</div><div style="font-size:12px;color:var(--ds-slate)">$1 league tax per claim</div></div>' +
         '<div class="ds-card"><div class="ds-eyebrow">Free Agent Moves</div><div style="font-size:28px;font-weight:700;color:#fff">' + faCount + '</div><div style="font-size:12px;color:var(--ds-slate)">Live from Sleeper API</div></div>' +
       '</div>' +
@@ -1684,7 +1691,7 @@
           if (crumb) crumb.textContent = btn.dataset.sub === "standings-power" ? "Season / Standings / Power Rankings & Lines" : PAGE_META.standings.label;
         }
         if (!wasActive) {
-          try { history.pushState({ ds: true, page: pageKey, sub: btn.dataset.sub, rb: null }, "", btn.dataset.sub === "standings-power" ? "#power" : "#" + pageKey); } catch (_) {}
+          try { history.pushState({ ds: true, page: pageKey, sub: btn.dataset.sub, rb: null }, "", aliasForSubTab(btn.dataset.sub) ? "#" + aliasForSubTab(btn.dataset.sub) : btn.dataset.sub === "standings-power" ? "#power" : "#" + pageKey); } catch (_) {}
         }
       });
     });
@@ -1787,7 +1794,7 @@
     try {
       const rb0 = parseRecordHash();
       const initialMapped = LEGACY_MAP[startPage];
-      const initialSub = initialMapped && initialMapped.page === "standings" ? initialMapped.sub : null;
+      const initialSub = initialMapped && (initialMapped.page === "standings" || aliasForSubTab(initialMapped.sub)) ? initialMapped.sub : null;
       history.replaceState({ ds: true, page: currentPage, sub: initialSub, rb: rb0 }, "", location.hash || ("#" + currentPage));
       if (rb0 && window.NutRecords && window.NutRecords.applyHistory) window.NutRecords.applyHistory(rb0);
     } catch (_) {}

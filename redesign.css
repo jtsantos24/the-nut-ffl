@@ -1367,6 +1367,7 @@ body > .hero {
   padding: 16px !important;
 }
 #slot-timeline-keydates .keydates-media {
+  background: transparent !important;
   position: static !important;
   aspect-ratio: auto !important;
   height: auto !important;
@@ -1376,6 +1377,52 @@ body > .hero {
   inset: auto !important;
   padding: 0 !important;
   background: none !important;
+}
+
+#slot-timeline-keydates .keydates-overlay {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+#slot-timeline-keydates .keydates-col {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0;
+  padding: 12px;
+  background: var(--ds-card);
+  border: 1px solid var(--ds-line);
+  border-radius: 10px;
+}
+#slot-timeline-keydates .keydates-col::before {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--ds-slate);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+#slot-timeline-keydates .keydates-col-draft::before { content: "Draft Day"; }
+#slot-timeline-keydates .keydates-col-trade::before { content: "Trade Deadline · Week 13"; }
+#slot-timeline-keydates .keydates-col-rivalry::before { content: "Rivalry Week · Weeks 5 & 10"; }
+#slot-timeline-keydates .keydates-col-playoffs::before { content: "Playoffs Begin · Week 15"; }
+#slot-timeline-keydates .keydates-overlay .cd-draft-tbd {
+  justify-self: start;
+  padding: 0;
+  background: none;
+  color: var(--chalk);
+  font-size: 18px;
+}
+#slot-timeline-keydates .keydates-overlay .cd-done { font-size: 18px; justify-content: flex-start; }
+#slot-timeline-keydates .keydates-overlay .cd-num { font-size: 22px; }
+#slot-timeline-keydates .keydates-overlay .cd-unit { font-size: 10px; }
+#slot-timeline-keydates > .panel > p.const-note { margin: 14px 0 0 !important; }
+@media (max-width: 800px) {
+  #slot-timeline-keydates .keydates-overlay { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 400px) {
+  #slot-timeline-keydates .keydates-overlay { grid-template-columns: 1fr; }
 }
 
 /* PR3-5: Nutcast & Ledger Hero + 2-Col Ledger/Archive (Mockup Page 02) */
