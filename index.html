@@ -2088,7 +2088,7 @@
   </figure>
   <div class="ds-me" id="dsSideMe">
     <div class="ds-me-avatar" id="dsMeAvatar">NF</div>
-    <div><b id="dsMeName">Loading team…</b><small id="dsMeMgr">My Franchise</small></div>
+    <div><small class="ds-identity-status" id="dsMeStatus"></small><b id="dsMeName">Loading team…</b><small id="dsMeMgr">My Franchise</small></div>
   </div>
 </aside>
 
@@ -2154,7 +2154,7 @@
       <div class="ds-topbar-right">
         <button type="button" class="ds-chip gold" onclick="dsNavigate('nutcast','nutcast-chat')">💬 Chat</button>
         <button type="button" class="ds-chip" onclick="dsNavigate('nutcast','nutcast-proposals')">🗳️ Proposals</button>
-        <button type="button" class="ds-chip emerald" id="dsTopIdentity" onclick="dsNavigate('franchise')">My Franchise</button>
+        <button type="button" class="ds-identity-avatar" id="dsTopIdentity" onclick="dsNavigate('franchise')" aria-label="Open My Franchise" title="Open My Franchise">NF</button>
       </div>
     </div>
 
@@ -2291,6 +2291,7 @@
           <div class="ds-eyebrow">Franchise Headquarters</div>
           <h2>My Franchise</h2>
           <p>Signed-in team trophy case, league-calculated Manager Rating, all-time H2H rivals &amp; nemeses, and all 12 franchise profiles.</p>
+          <div class="ds-franchise-identity" id="dsFranchiseIdentity"></div>
         </div>
       </div>
       <div class="ds-subtabs">

@@ -489,10 +489,44 @@
     if (meAv && t.avatar) {
       meAv.innerHTML = '<img src="' + esc(t.avatar) + '" alt="' + esc(t.team) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">';
     }
+    const signedIn = !!(typeof FAAB_LOCAL_IDENTITY !== "undefined" && FAAB_LOCAL_IDENTITY);
+    // A signed-in indicator should always identify the signed-in team, even when
+    // the user is browsing another franchise.
+    const signedTeam = signedIn ? getTeams().find(x => String(x.ownerId) === String(FAAB_LOCAL_IDENTITY)) : null;
+    const identity = signedTeam || t;
+    const isSignedIn = signedIn && !!signedTeam;
+    const identityLabel = (isSignedIn ? "Signed in as " : "Viewing as ") + identity.team;
+    const initial = String(identity.team || "NF").trim().split(/\s+/).slice(0, 2).map(w => Array.from(w)[0] || "").join("").toUpperCase();
+
     if (topId) {
-      const signedIn = (typeof FAAB_LOCAL_IDENTITY !== "undefined" && FAAB_LOCAL_IDENTITY);
-      const prefix = signedIn ? "Signed in: " : "Viewing: ";
-      topId.innerHTML = '<span class="ds-chip-prefix">' + prefix + '</span><span class="ds-chip-team">' + esc(t.team) + '</span>';
+      const avatarHtml = identity.avatar
+        ? '<img src="' + esc(identity.avatar) + '" alt="">'
+        : '<span aria-hidden="true">' + esc(initial || "NF") + '</span>';
+      const key = (identity.avatar || "") + "|" + identityLabel;
+      if (topId.dataset.identityKey !== key) {
+        topId.innerHTML = avatarHtml;
+        topId.dataset.identityKey = key;
+        const img = topId.querySelector("img");
+        if (img) img.addEventListener("error", () => {
+          const fallback = document.createElement("span");
+          fallback.setAttribute("aria-hidden", "true");
+          fallback.textContent = initial || "NF";
+          img.replaceWith(fallback);
+        }, { once: true });
+      }
+      topId.classList.toggle("is-signed-in", isSignedIn);
+      topId.setAttribute("aria-label", identityLabel);
+      topId.setAttribute("title", identityLabel);
+    }
+    const meStatus = document.getElementById("dsMeStatus");
+    if (meStatus) {
+      meStatus.textContent = identityLabel;
+      meStatus.classList.toggle("is-signed-in", isSignedIn);
+    }
+    const franchiseIdentity = document.getElementById("dsFranchiseIdentity");
+    if (franchiseIdentity) {
+      franchiseIdentity.textContent = identityLabel;
+      franchiseIdentity.classList.toggle("is-signed-in", isSignedIn);
     }
   }
 
