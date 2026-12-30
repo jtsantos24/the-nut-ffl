@@ -42,6 +42,7 @@
     try {
       const p = new URLSearchParams(window.location.search);
       if (p.get("sbtest") !== "1") return false;
+      if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)) return false;
       return !!(window.__FAAB_USING_EMULATOR || window.__FAAB_TEST_MOCK_FB);
     } catch (_) {
       return false;
