@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /faab_members/{ownerId} {
+      allow read: if true;
+      allow create: if !exists(/databases/$(database)/documents/faab_members/$(ownerId))
+                    && request.resource.data.keys().hasAll(['team','passcodeHash'])
+                    && request.resource.data.passcodeHash is string;
+      allow update, delete: if false;
+    }
+
+    match /faab_line_overrides/{key} {
+      allow read: if true;
+      allow write: if request.resource.data.value is number;
+    }
+
+    match /faab_wagers/{wagerId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(
+                        ['ownerId','week','pickRosterId','pickTeamName','oppRosterId',
+                         'oppTeamName','spread','amount','potentialPayout','status',
+                         'placedAt','passcodeHash'])
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.amount is number
+                    && request.resource.data.amount > 0
+                    && request.resource.data.passcodeHash ==
+                       get(/databases/$(database)/documents/faab_members/$(request.resource.data.ownerId)).data.passcodeHash;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+                       .hasOnly(['status','settledAt','finalPickScore','finalOppScore'])
+                    && resource.data.status == 'pending'
+                    && (request.resource.data.status == 'won' || request.resource.data.status == 'lost'
+                        || request.resource.data.status == 'push');
+      allow delete: if false;
+    }
+
+    match /gotw_picks/{pickId} {
+      allow read: if true;
+      allow create: if !exists(/databases/$(database)/documents/gotw_picks/$(pickId))
+                    && request.resource.data.keys().hasAll(['season','week','a','b'])
+                    && request.resource.data.week is number
+                    && request.resource.data.a is number
+                    && request.resource.data.b is number;
+      allow update, delete: if false;
+    }
+
+    match /proposals/{proposalId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(
+                        ['ownerId','team','title','body','createdAt','status','passcodeHash'])
+                    && request.resource.data.status == 'open'
+                    && request.resource.data.title is string
+                    && request.resource.data.title.size() > 0
+                    && request.resource.data.title.size() <= 120
+                    && request.resource.data.body is string
+                    && request.resource.data.body.size() <= 2000
+                    && request.resource.data.passcodeHash ==
+                       get(/databases/$(database)/documents/faab_members/$(request.resource.data.ownerId)).data.passcodeHash;
+      allow update, delete: if false;
+
+      match /votes/{ownerId} {
+        allow read: if true;
+        allow create, update: if request.resource.data.keys().hasAll(['choice','team','votedAt','passcodeHash'])
+                              && (request.resource.data.choice == 'yes'
+                                  || request.resource.data.choice == 'no'
+                                  || request.resource.data.choice == 'abstain')
+                              && request.resource.data.passcodeHash ==
+                                 get(/databases/$(database)/documents/faab_members/$(ownerId)).data.passcodeHash;
+        allow delete: if false;
+      }
+    }
+
+    match /chat_messages/{messageId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['ownerId','team','text','sentAt','passcodeHash'])
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() > 0
+                    && request.resource.data.text.size() <= 500
+                    && request.resource.data.passcodeHash ==
+                       get(/databases/$(database)/documents/faab_members/$(request.resource.data.ownerId)).data.passcodeHash;
+      allow update, delete: if false;
+    }
+
+    // TEMPORARY (migration step 1 only): lets the commissioner copy each team's existing
+    // hash from faab_members into faab_member_secrets. Remove by publishing the next ruleset.
+    match /faab_member_secrets/{ownerId} {
+      allow read: if false;
+      allow create: if !exists(/databases/$(database)/documents/faab_member_secrets/$(ownerId))
+                    && request.resource.data.keys().hasOnly(['passcodeHash'])
+                    && request.resource.data.passcodeHash is string
+                    && request.resource.data.passcodeHash ==
+                       get(/databases/$(database)/documents/faab_members/$(ownerId)).data.passcodeHash;
+      allow update, delete: if false;
+    }
+  }
+}
