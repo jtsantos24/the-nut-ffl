@@ -51,23 +51,34 @@ service cloud.firestore {
       allow write: if request.resource.data.value is number; // unchanged; tighten later
     }
 
+    // Sportsbook server-enforced collections: clients may READ only; Admin SDK (Cloud Functions) writes.
     match /faab_wagers/{wagerId} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasAll(
-                        ['ownerId','week','pickRosterId','pickTeamName','oppRosterId',
-                         'oppTeamName','spread','amount','potentialPayout','status',
-                         'placedAt','proofId'])
-                    && !('passcodeHash' in request.resource.data)
-                    && request.resource.data.status == 'pending'
-                    && request.resource.data.amount is number
-                    && request.resource.data.amount > 0
-                    && proven(request.resource.data.ownerId, request.resource.data.proofId);
-      allow update: if request.resource.data.diff(resource.data).affectedKeys()
-                       .hasOnly(['status','settledAt','finalPickScore','finalOppScore'])
-                    && resource.data.status == 'pending'
-                    && (request.resource.data.status == 'won' || request.resource.data.status == 'lost'
-                        || request.resource.data.status == 'push');
-      allow delete: if false;
+      allow write: if false;
+    }
+
+    match /faab_market_wagers/{wagerId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /faab_accounts/{ownerId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /sportsbook_lines/{lineId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Internal server-only collections (schedule/admin config & idempotency proofs).
+    match /sportsbook_config/{docId} {
+      allow read, write: if false;
+    }
+
+    match /sportsbook_requests/{reqId} {
+      allow read, write: if false;
     }
 
     match /gotw_picks/{pickId} {

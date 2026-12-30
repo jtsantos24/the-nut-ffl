@@ -1,0 +1,17 @@
+{
+  "name": "nut-league-sportsbook-functions",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Server-side Sportsbook bet placement, line publishing, account ledger, and weekly settlement for The NUT FFL.",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "scripts": {
+    "backfill": "node scripts/backfill-accounts.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.1.0"
+  }
+}
