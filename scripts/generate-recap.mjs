@@ -180,35 +180,72 @@ async function generateScript(facts, recentHistory, powerMovers) {
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set.");
 
   log("Asking Claude to write the Week", facts.week, "script...");
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: ANTHROPIC_MODEL,
-      max_tokens: 4000,
-      system: PERSONA,
-      messages: [{ role: "user", content: buildUserPrompt(facts, recentHistory, powerMovers) }],
-    }),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Anthropic API error ${res.status}: ${text.slice(0, 500)}`);
-  }
-  const data = await res.json();
-  const raw = (data.content || []).map((b) => (b.type === "text" ? b.text : "")).join("").trim();
-  const jsonText = raw.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
-  let parsed;
+  let responseText;
+  let data;
   try {
-    parsed = JSON.parse(jsonText);
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: ANTHROPIC_MODEL,
+        max_tokens: 8000,
+        system: PERSONA,
+        messages: [{ role: "user", content: buildUserPrompt(facts, recentHistory, powerMovers) }],
+        // Claude Sonnet 5.5 rejects forced tool_choice; native structured outputs are supported.
+        output_config: {
+          format: {
+            type: "json_schema",
+            schema: {
+              type: "object",
+              properties: {
+                title: { type: "string", description: "A punchy 6-10 word episode title." },
+                synopsis: { type: "string", description: "One or two sentences teasing the episode." },
+                script: { type: "string", description: "The full spoken script." },
+              },
+              required: ["title", "synopsis", "script"],
+              additionalProperties: false,
+            },
+          },
+        },
+      }),
+    });
+    responseText = await res.text();
+    if (!res.ok) throw new Error("Anthropic API error " + res.status + ": " + responseText);
+
+    data = JSON.parse(responseText);
+    if (data?.stop_reason !== "end_turn") {
+      throw new Error("Claude did not finish the recap normally (stop_reason: " + data?.stop_reason + ").");
+    }
+    const raw = (data.content || []).map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+    const jsonText = raw.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+    let parsed;
+    try {
+      parsed = JSON.parse(jsonText);
+    } catch (err) {
+      throw new Error("Could not parse Claude's response as JSON: " + err.name + ": " + err.message);
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Claude's response was not a JSON object.");
+    }
+    for (const field of ["title", "synopsis", "script"]) {
+      if (typeof parsed[field] !== "string" || !parsed[field].trim()) {
+        throw new Error("Claude's response field '" + field + "' must be a non-empty string.");
+      }
+    }
+    return parsed;
   } catch (err) {
-    throw new Error("Could not parse Claude's response as JSON. Raw response:\n" + raw.slice(0, 1000));
+    console.error("[nutcast] Claude script generation failed:", {
+      error: err?.name + ": " + err?.message,
+      stop_reason: data?.stop_reason ?? null,
+      usage: data?.usage ?? null,
+    });
+    console.error("[nutcast] Full raw Claude response:", (responseText ?? "(no response body available)"));
+    throw err;
   }
-  if (!parsed.script || !parsed.title) throw new Error("Claude's response was missing title/script fields.");
-  return parsed;
 }
 
 // ---------- step 3: ElevenLabs turns the script into audio ----------
