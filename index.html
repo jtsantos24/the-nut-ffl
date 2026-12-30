@@ -3147,8 +3147,12 @@ window.FIREBASE_CONFIG = {
     const app = appMod.initializeApp(cfg);
     const db = fsMod.getFirestore(app);
     const sbParams = new URLSearchParams(window.location.search);
-    if (sbParams.get("sbtest") === "1" && (sbParams.get("emu") === "1" || sbParams.has("emuHost"))) {
-      const emuHost = sbParams.get("emuHost") || "127.0.0.1";
+    // Emulator hook is ONLY allowed when the page itself is served from localhost,
+    // and only ever connects to a loopback host. Never active on the live domain.
+    const sbLocalPage = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
+    if (sbLocalPage && sbParams.get("sbtest") === "1" && (sbParams.get("emu") === "1" || sbParams.has("emuHost"))) {
+      const reqHost = sbParams.get("emuHost") || "127.0.0.1";
+      const emuHost = /^(localhost|127\.0\.0\.1)$/.test(reqHost) ? reqHost : "127.0.0.1";
       const emuPort = Number(sbParams.get("emuPort") || 8080);
       fsMod.connectFirestoreEmulator(db, emuHost, emuPort);
       window.__FAAB_USING_EMULATOR = true;
