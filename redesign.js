@@ -34,6 +34,7 @@
     chat:         { page: "nutcast",      sub: "nutcast-chat" },
     standings:    { page: "standings",    sub: "standings-main" },
     power:        { page: "standings",    sub: "standings-power" },
+    "power-rankings": { page: "standings", sub: "standings-power" },
     playoffs:     { page: "playoffs",     sub: "playoffs-brackets" },
     throne:       { page: "playoffs",     sub: "playoffs-throne" },
     matchups:     { page: "matchups",     sub: "matchups-slate" },
@@ -425,7 +426,7 @@
 
     // Breadcrumb
     const crumb = document.getElementById("dsCrumb");
-    if (crumb) crumb.textContent = meta.label;
+    if (crumb) crumb.textContent = (pageKey === "standings" && subKey === "standings-power") ? "Season / Standings / Power Rankings & Lines" : meta.label;
 
     closeDrawer();
 
@@ -436,7 +437,7 @@
         const rb = pageKey === "records" && window.NutRecords && window.NutRecords.getHistory
           ? window.NutRecords.getHistory() : null;
         const prev = history.state;
-        const url = "#" + pageKey + (rb && rb.view && rb.view !== "contents"
+        const url = (pageKey === "standings" && subKey === "standings-power") ? "#power" : "#" + pageKey + (rb && rb.view && rb.view !== "contents"
           ? (rb.view === "detail" ? "/rec/" + rb.recordId : "/ch/" + rb.chapterId) : "");
         const st = { ds: true, page: pageKey, sub: subKey || null, rb };
         if (prev && prev.ds && prev.page === pageKey && (prev.sub || null) === (subKey || null)) {
@@ -1644,8 +1645,12 @@
         const pageKey = page.id.replace("ds-page-", "");
         const wasActive = btn.classList.contains("active");
         setSubTab(pageKey, btn.dataset.sub);
+        if (pageKey === "standings") {
+          const crumb = document.getElementById("dsCrumb");
+          if (crumb) crumb.textContent = btn.dataset.sub === "standings-power" ? "Season / Standings / Power Rankings & Lines" : PAGE_META.standings.label;
+        }
         if (!wasActive) {
-          try { history.pushState({ ds: true, page: pageKey, sub: btn.dataset.sub, rb: null }, "", "#" + pageKey); } catch (_) {}
+          try { history.pushState({ ds: true, page: pageKey, sub: btn.dataset.sub, rb: null }, "", btn.dataset.sub === "standings-power" ? "#power" : "#" + pageKey); } catch (_) {}
         }
       });
     });
@@ -1711,6 +1716,19 @@
     }
   });
 
+  // Support manually edited or linked Power Rankings hashes as well as initial loads.
+  window.addEventListener("hashchange", function () {
+    const h = (window.location.hash || "").replace(/^#/, "");
+    const key = h.split("/")[0];
+    if (key === "power" || key === "power-rankings") {
+      navigate(key, null, true);
+      if (h === "power/lines") {
+        const lines = document.getElementById("powerLines");
+        if (lines) lines.scrollIntoView({ behavior: "instant", block: "start" });
+      }
+    }
+  });
+
   window.dsPushRecordHistory = function (rb) {
     try {
       const url = "#records" + (rb && rb.view === "detail" ? "/rec/" + rb.recordId : (rb && rb.view === "chapter" ? "/ch/" + rb.chapterId : ""));
@@ -1734,7 +1752,9 @@
     navigate(startPage, null, true);
     try {
       const rb0 = parseRecordHash();
-      history.replaceState({ ds: true, page: currentPage, sub: null, rb: rb0 }, "", location.hash || ("#" + currentPage));
+      const initialMapped = LEGACY_MAP[startPage];
+      const initialSub = initialMapped && initialMapped.page === "standings" ? initialMapped.sub : null;
+      history.replaceState({ ds: true, page: currentPage, sub: initialSub, rb: rb0 }, "", location.hash || ("#" + currentPage));
       if (rb0 && window.NutRecords && window.NutRecords.applyHistory) window.NutRecords.applyHistory(rb0);
     } catch (_) {}
 
