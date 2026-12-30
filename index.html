@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="power.css">
 <link rel="stylesheet" href="sportsbook.css">
 <link rel="stylesheet" href="bonus.css">
+<link rel="stylesheet" href="draft-page.css">
 <style>
 
   :root{
@@ -7038,7 +7039,7 @@ window.addEventListener("popstate", function(e){
 
 if(new URLSearchParams(window.location.search).get("page") === "props"){
   safeHistoryReplace({section: "props"}, location.pathname + location.search + "#props");
-} else if(!["#power", "#power/lines", "#power-rankings", "#constitution", "#ledger", "#trades", "#faab", "#betting", "#props", "#bonus", "#sportsbook"].includes(window.location.hash)){
+} else if(!["#power", "#power/lines", "#power-rankings", "#constitution", "#ledger", "#trades", "#faab", "#betting", "#props", "#bonus", "#sportsbook", "#draft", "#draftsummary"].includes(window.location.hash)){
   safeHistoryReplace({section: "home"}, "#home");
 }
 
@@ -10569,5 +10570,6 @@ startKeyDateCountdowns();
 <script src="sportsbook.js"></script>
 <script src="bonus.js"></script>
 <script src="redesign.js"></script>
+<script src="draft-page.js"></script>
 </body>
 </html>
