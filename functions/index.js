@@ -75,6 +75,22 @@ async function verifyAdminRequest(req) {
   return false;
 }
 
+// Client IP for per-IP throttling.
+// - Emulator: the socket peer address (X-Forwarded-For is whatever the caller sent).
+// - Production (Cloud Run / Google front end): the front end appends the verified client IP to
+//   X-Forwarded-For, so the LAST entry is the real client; earlier entries are caller-supplied
+//   and ignored. Falls back to the socket peer address.
+function getClientIp(req) {
+  const remote = String((req.socket && req.socket.remoteAddress) || (req.connection && req.connection.remoteAddress) || "");
+  if (process.env.FUNCTIONS_EMULATOR === "true") {
+    return remote || "unknown";
+  }
+  const xff = String((req.headers && req.headers["x-forwarded-for"]) || "");
+  const parts = xff.split(",").map((x) => x.trim()).filter(Boolean);
+  if (parts.length) return parts[parts.length - 1];
+  return remote || "unknown";
+}
+
 const FUNCTION_OPTS = {
   region: REGION,
   cors: false,
@@ -91,10 +107,13 @@ exports.placeBets = onRequest(FUNCTION_OPTS, async (req, res) => {
     return;
   }
   try {
-    const result = await handlePlaceBets(db, req.body);
+    const result = await handlePlaceBets(db, req.body, { clientIp: getClientIp(req) });
     res.status(200).json(result);
   } catch (err) {
     const status = err && err.httpStatus ? err.httpStatus : 500;
+    if (status === 429 && err.retryAfterMs) {
+      res.set("Retry-After", String(Math.ceil(err.retryAfterMs / 1000)));
+    }
     const code = (err && err.code) || "internal";
     const message = (err && err.message) || "Could not place bet slip.";
     res.status(status).json({ ok: false, code, error: message });

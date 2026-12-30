@@ -40,6 +40,14 @@ async function fetchMatchups(leagueId, week) {
   );
 }
 
+async function fetchAllPlayers() {
+  return fetchJson(getSleeperBase() + "/players/nfl");
+}
+
+async function fetchTradedPicks(leagueId) {
+  return fetchJson(getSleeperBase() + "/league/" + encodeURIComponent(leagueId || DEFAULT_LEAGUE_ID) + "/traded_picks");
+}
+
 async function fetchNflState() {
   return fetchJson(getSleeperBase() + "/state/nfl");
 }
@@ -99,9 +107,11 @@ function buildMatchupPairs(matchups) {
   return pairs;
 }
 
-function teamAvgPPG(t) {
+function teamAvgPPG(t, powerScores) {
   if (!t) return 105;
-  const powerEstimate = 105;
+  const powerEstimate = (powerScores && typeof powerScores[t.rosterId] === "number")
+    ? 95 + (powerScores[t.rosterId] - 50) * 0.6
+    : 105;
   const gp = (t.wins || 0) + (t.losses || 0) + (t.ties || 0);
   if (gp === 0) return powerEstimate;
   const actualAvg = t.fpts / gp;
@@ -109,7 +119,7 @@ function teamAvgPPG(t) {
   return powerEstimate + (actualAvg - powerEstimate) * weight;
 }
 
-function computeSpreadLow(week, pair, teamsByRosterId, lineOverrides) {
+function computeSpreadLow(week, pair, teamsByRosterId, lineOverrides, powerScores) {
   const lo = Math.min(pair.a, pair.b);
   const hi = Math.max(pair.a, pair.b);
   const key = week + ":" + lo + ":" + hi;
@@ -118,7 +128,7 @@ function computeSpreadLow(week, pair, teamsByRosterId, lineOverrides) {
   }
   const teamLo = teamsByRosterId[lo];
   const teamHi = teamsByRosterId[hi];
-  const diff = teamAvgPPG(teamLo) - teamAvgPPG(teamHi);
+  const diff = teamAvgPPG(teamLo, powerScores) - teamAvgPPG(teamHi, powerScores);
   let margin = Math.round(diff * 2) / 2;
   if (Math.abs(margin % 1) < 0.001) margin += margin >= 0 ? 0.5 : -0.5;
   if (margin > FAAB_SPREAD_MAX_MARGIN) margin = FAAB_SPREAD_MAX_MARGIN;
@@ -126,8 +136,46 @@ function computeSpreadLow(week, pair, teamsByRosterId, lineOverrides) {
   return { key, spreadLow: -margin, isOverride: false };
 }
 
+// Default lock = Thursday-night kickoff, 8:20 PM America/New_York = 5:20 PM America/Los_Angeles,
+// for every week. Computed on the Pacific calendar so the November DST change does not shift
+// the lock an hour early (fixed 7-day UTC steps did: Week 17 came out 4:20 PM PST).
+const LOCK_TIME_ZONE = "America/Los_Angeles";
+const WEEK1_THU_2026 = { year: 2026, month: 9, day: 10 };
+const LOCK_LOCAL_HOUR = 17;
+const LOCK_LOCAL_MINUTE = 20;
+
+function zonedParts(ms, timeZone) {
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone, hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit"
+  });
+  const out = {};
+  fmt.formatToParts(new Date(ms)).forEach((p) => { out[p.type] = p.value; });
+  return {
+    year: Number(out.year), month: Number(out.month), day: Number(out.day),
+    hour: Number(out.hour), minute: Number(out.minute), second: Number(out.second)
+  };
+}
+
+function zonedTimeToUtcMs(year, month, day, hour, minute, timeZone) {
+  const wanted = Date.UTC(year, month - 1, day, hour, minute, 0);
+  let guess = wanted;
+  for (let i = 0; i < 3; i++) {
+    const p = zonedParts(guess, timeZone);
+    const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+    const diff = wanted - asUtc;
+    if (diff === 0) break;
+    guess += diff;
+  }
+  return guess;
+}
+
 function getDefaultLockTimeMs(week) {
-  return NFL_SEASON_2026_WEEK1_THU_MS + (Number(week) - 1) * 7 * 24 * 60 * 60 * 1000;
+  const w = Number(week);
+  const dayMs = Date.UTC(WEEK1_THU_2026.year, WEEK1_THU_2026.month - 1, WEEK1_THU_2026.day) + (w - 1) * 7 * 24 * 60 * 60 * 1000;
+  const d = new Date(dayMs);
+  return zonedTimeToUtcMs(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), LOCK_LOCAL_HOUR, LOCK_LOCAL_MINUTE, LOCK_TIME_ZONE);
 }
 
 module.exports = {
@@ -139,9 +187,12 @@ module.exports = {
   fetchRosters,
   fetchMatchups,
   fetchNflState,
+  fetchAllPlayers,
+  fetchTradedPicks,
   buildTeamMap,
   buildMatchupPairs,
   teamAvgPPG,
   computeSpreadLow,
-  getDefaultLockTimeMs
+  getDefaultLockTimeMs,
+  zonedTimeToUtcMs
 };

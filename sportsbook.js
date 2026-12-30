@@ -394,6 +394,7 @@
   function slipErrorMessage(err) {
     if (err && err.code === "permission-denied") return "Incorrect passcode — bet not placed.";
     if (err && err.code === "no-passcode") return "Enter your passcode first.";
+    if (err && err.code === "resource-exhausted") return err.message || "Too many incorrect passcode attempts. Try again later.";
     if (err && err.message === "crypto-unavailable") return "Your browser can't verify a passcode on this connection.";
     if (err && (err.code === "coming-soon" || err.code === "invalid-slip")) return "That bet is no longer valid — check your available FAAB.";
     if (err && err.code === "locked") return "Betting for Week " + err.week + " is locked.";
@@ -444,8 +445,8 @@
 
     // Server mode: call Cloud Function placeBets (enforces passcode, lock, lines, odds, and FAAB balance atomically).
     if (isServerMode()) {
-      const cachedHash = rawPasscode ? null : faabCachedPasscodeHash(ownerId);
-      if (!rawPasscode && !cachedHash) {
+      // Server mode accepts the plaintext passcode only (a cached hash is never a credential).
+      if (!rawPasscode) {
         if (typeof showBettingToast === "function") showBettingToast("Enter your team passcode first.");
         return Promise.reject({ code: "no-passcode" });
       }
@@ -471,8 +472,7 @@
         selections: selections,
         requestId: typeof faabNewProofId === "function" ? faabNewProofId() : ("req_" + Date.now().toString(36))
       };
-      if (rawPasscode) reqBody.passcode = rawPasscode;
-      else reqBody.passcodeHash = cachedHash;
+      reqBody.passcode = rawPasscode;
 
       return fetch(getFunctionsBaseUrl() + "/placeBets", {
         method: "POST",
@@ -1290,8 +1290,11 @@
     }
 
     const activeTeam = getTeamByOwner(s.ownerId);
-    const needsPasscode = !!(typeof FAAB_FIREBASE_ENABLED !== "undefined" && FAAB_FIREBASE_ENABLED &&
-      typeof faabCachedPasscodeHash === "function" && !faabCachedPasscodeHash(s.ownerId));
+    // Server mode always asks for the passcode, because placeBets only accepts the plaintext.
+    const needsPasscode = isServerMode()
+      ? !!(typeof FAAB_FIREBASE_ENABLED !== "undefined" && FAAB_FIREBASE_ENABLED)
+      : !!(typeof FAAB_FIREBASE_ENABLED !== "undefined" && FAAB_FIREBASE_ENABLED &&
+        typeof faabCachedPasscodeHash === "function" && !faabCachedPasscodeHash(s.ownerId));
 
     const summary = '<div class="sb-summarybox">' +
       state.picks.map(function (p) {

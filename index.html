@@ -8064,7 +8064,29 @@ function spreadForSide(week, pair, rosterId){
 }
 
 function getWeekLockTime(week){
+  // Server mode: lock at Thursday 5:20 PM Pacific (8:20 PM Eastern) every week, computed on the
+  // Pacific calendar so the November DST change doesn't move it an hour early. Matches the
+  // Cloud Functions default lock (functions/lib/sleeper.js getDefaultLockTimeMs).
+  if(window.SPORTSBOOK_SERVER_MODE === true){
+    const d = new Date(Date.UTC(2026, 8, 10) + (week - 1) * 7 * 24 * 60 * 60 * 1000);
+    return new Date(pacificWallTimeToUtcMs(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 17, 20));
+  }
   return new Date(NFL_SEASON_2026_WEEK1_THU.getTime() + (week - 1) * 7 * 24 * 60 * 60 * 1000);
+}
+function pacificWallTimeToUtcMs(year, month, day, hour, minute){
+  const wanted = Date.UTC(year, month - 1, day, hour, minute, 0);
+  let guess = wanted;
+  const fmt = new Intl.DateTimeFormat("en-US", {timeZone: "America/Los_Angeles", hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"});
+  for(let i = 0; i < 3; i++){
+    const p = {};
+    fmt.formatToParts(new Date(guess)).forEach(function(x){ p[x.type] = x.value; });
+    const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+    const diff = wanted - asUtc;
+    if(diff === 0) break;
+    guess += diff;
+  }
+  return guess;
 }
 function isWeekLocked(week){
   return Date.now() >= getWeekLockTime(week).getTime();

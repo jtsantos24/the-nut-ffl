@@ -37,10 +37,12 @@ Assumptions for a typical active NFL week (12 teams):
 | Cloud Functions invocations | ~200 / month | 2,000,000 / month | **$0.00** |
 | Cloud Functions GB-seconds | ~50 GB-s / month | 400,000 GB-s / month | **$0.00** |
 | Cloud Scheduler jobs | 1 job (`settleWeekScheduled`) | 3 jobs / month | **$0.00** |
-| Firestore reads | ~2,200 / day | 50,000 / day | **$0.00** |
+| Firestore reads | ~2,200 / day (+2 per `placeBets` for lockout counters, +2 per cached-lines read for overrides/lock time) | 50,000 / day | **$0.00** |
 | Firestore writes | ~40 / day | 20,000 / day | **$0.00** |
 | Firestore storage | < 5 MB | 1 GiB | **$0.00** |
 | Artifact Registry (2nd-gen images) | < 0.2 GB (with cleanup policy) | 0.5 GB / month | **$0.00** (or ~$0.02–$0.10 if unpruned) |
+
+Lockout counters add about 2 reads per bet attempt and up to 2 writes per wrong passcode; line generation also downloads Sleeper's player list (about 15 MB, cached 10 minutes per instance) to compute Power Scores. Both stay far inside the free tier.
 
 **Expected total monthly cost:** **$0.00/month** (well under 0.1% of every free-tier quota; worst-case pennies if old Cloud Build container images accumulate without a cleanup policy).
 
@@ -77,7 +79,10 @@ Assumptions for a typical active NFL week (12 teams):
    node scripts/test-sportsbook-engine.mjs
    node scripts/run-emulator-tests.mjs
    ```
-4. Generate a strong admin secret (for `settleWeek`, `backfillAccounts`, `refreshLines`) and store its SHA-256 hash in Firestore `sportsbook_config/admin` (readable/writable by Admin SDK only):
+4. **Rotate all 12 team passcodes before cutover (needs Josef's OK).** `placeBets` now accepts only the plaintext passcode, but older passcode hashes may have been visible in public Firestore docs or browser storage before the earlier lockdown, and the old client-write path (`faab_write_proofs`) still accepts a hash as proof. Until the passcodes are rotated, a leaked hash could still be used on the legacy path during the Step A window. Give each team a new passcode through the commissioner, update `faab_member_secrets/{ownerId}.passcodeHash`, and confirm each team can sign in with the new code. Do not rotate without Josef's explicit OK.
+5. **Confirm the emulator hook is localhost-only.** The site on `main` (PR #9, `0df3856`) only honors `?sbtest=1&emuHost=...` when the page is served from localhost/127.0.0.1, and this branch applies the same localhost gate to `?sbserver=1` and to `getFunctionsBaseUrl()` in `sportsbook.js`. Check the deployed `index.html` contains the `sbLocalPage` guard before cutover.
+6. **Pick a locked betting window.** Run the whole cutover while betting is locked (for example Tuesday morning PT after the week settles and before the next week's lines open). Between Step A and Step B the old `ec64c60` rules still allow direct client writes to `faab_wagers`, so a stale tab could write a spread directly while the same team also bets through `placeBets`, which is a double-spend window. Doing it while locked closes that window; still run Step B immediately after Step A.
+7. Generate a strong admin secret (for `settleWeek`, `backfillAccounts`, `refreshLines`) and store its SHA-256 hash in Firestore `sportsbook_config/admin` (readable/writable by Admin SDK only):
    ```bash
    ADMIN_SECRET=$(openssl rand -hex 32)
    # Save $ADMIN_SECRET in your password manager (never commit it to git).
@@ -124,9 +129,18 @@ The cutover is intentionally split into **Step A** and **Step B** so the existin
      -H "Authorization: Bearer $ADMIN_SECRET" \
      -d '{"season":"2026","dryRun":false}'
    ```
-5. Flip `window.SPORTSBOOK_SERVER_MODE = true;` in `index.html`, commit, and merge/deploy GitHub Pages.
-6. Wait ~2 minutes for GitHub Pages to publish, then reload `https://www.thenutfriends.com/#betting` and confirm:
+5. Publish the week's lines and confirm they match the site:
+   ```bash
+   curl -s -X POST "https://us-west1-nut-league-faab.cloudfunctions.net/refreshLines" \
+     -H "Content-Type: application/json" \
+     -H "Authorization: Bearer $ADMIN_SECRET" \
+     -d '{"season":"2026","week":17}' | jq '.lines.matchups[] | {teamAName, teamBName, spreadA, spreadB, mlA, mlB, totalLine}'
+   ```
+   Compare with the spreads shown on `https://www.thenutfriends.com/#betting`. Before this fix, Week 17 server lines differed (for example Lickety Splitz Squad showed -0.5 on the site but the server booked +2.5). The server now computes the same Power Score baseline as the site; `node scripts/test-lines-parity.mjs` checks this.
+6. Flip `window.SPORTSBOOK_SERVER_MODE = true;` in `index.html`, commit, and merge/deploy GitHub Pages.
+7. Wait `2 minutes for GitHub Pages to publish, then reload `https://www.thenutfriends.com/#betting` and confirm:
    - Spread, Moneyline, Over/Under, and League Props are selectable (no "Coming soon" lock).
+   - The confirm dialog asks for the team passcode every time (server mode no longer uses the remembered passcode hash).
    - Placing a small test bet with a valid passcode succeeds via `placeBets` and updates `faab_accounts`.
 
 ### Step B: Re-sync Accounts and Lock Firestore Rules
@@ -158,11 +172,23 @@ The cutover is intentionally split into **Step A** and **Step B** so the existin
 
 ---
 
+6. **Passcode checks:** a `placeBets` call that sends only a `passcodeHash` returns 403. `requestId` is required (400 if missing). Five wrong passcodes for one team within 15 minutes locks that team for 15 minutes (HTTP 429); 30 wrong passcodes from one IP within 15 minutes locks that IP for 15 minutes.
+7. **Stat corrections:** if Sleeper corrects scores after settlement, re-run settlement with `force: true`. It re-evaluates already settled wagers, applies only the balance difference, and changes nothing when run again with the same scores:
+   ```bash
+   curl -s -X POST "https://us-west1-nut-league-faab.cloudfunctions.net/settleWeek" \
+     -H "Content-Type: application/json" \
+     -H "Authorization: Bearer $ADMIN_SECRET" \
+     -d '{"season":"2026","week":16,"force":true}'
+   ```
+
+---
+
 ## 6. Rollback Plan
 
 If anything goes wrong after Step A or Step B:
 
-1. **Restore previous Firestore rules** (re-enables direct-write spreads immediately):
+0. **Pause scheduled settlement first** if server-settled results must stop changing: delete or pause `settleWeekScheduled` (Firebase Console -> Functions, or `npx firebase-tools functions:delete settleWeekScheduled --region us-west1 --project nut-league-faab`). Otherwise it keeps settling on Tuesdays at 3:00 AM PT while the site is back on client settlement.
+1. **Restore previous Firestore rules** (re-enables direct-write spreads immediately). Note: the `ec64c60` rules have no rules for `faab_market_wagers`, `faab_accounts`, or `sportsbook_lines`, so client reads of those collections return **403**. ML / O/U / prop wagers placed while server mode was on stay stored but are not visible on the site, and server balances are not shown; reconcile those wagers by hand before or after rollback.
    ```bash
    cp backups/live-firestore-pre-cutover.rules firestore.rules
    npx firebase-tools deploy --only firestore:rules --project nut-league-faab
@@ -173,4 +199,12 @@ If anything goes wrong after Step A or Step B:
    npx firebase-tools functions:delete placeBets settleWeek settleWeekScheduled backfillAccounts refreshLines \
      --region us-west1 --project nut-league-faab --force
    ```
-4. All existing `faab_wagers` and `faab_market_wagers` documents remain intact and readable in Firestore.
+4. All existing `faab_wagers` documents remain intact and readable. `faab_market_wagers` documents remain stored, but the `ec64c60` rules deny client reads of them (see step 1).
+5. Bets placed through `placeBets` after cutover already reduced `faab_accounts`; the legacy client balance does not read `faab_accounts`, so check team balances after rollback.
+
+---
+
+## 7. Follow-ups (not in this PR)
+
+- **Firebase App Check** for `placeBets`: not added. Enforcing it needs App Check registration and a provider (reCAPTCHA) set up in the Firebase Console, which is a settings change, and it would add a client SDK dependency. The per-owner and per-IP lockouts above limit passcode guessing without Console changes.
+- Passcode rotation (prerequisite 4) is still Josef's decision.

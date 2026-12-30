@@ -4,6 +4,7 @@ const crypto = require("crypto");
 const ENG = require("../sportsbook-engine.js");
 const sleeper = require("./sleeper.js");
 const { getOrCreateWeekLines } = require("./lines.js");
+const rateLimit = require("./ratelimit.js");
 
 function makeError(httpStatus, code, message) {
   const err = new Error(message);
@@ -183,6 +184,14 @@ function priceSelection(sel, lines, ownerId, season, week, nowIso) {
     if (!choice) {
       throw makeError(400, "invalid-argument", "Invalid choice side for prop " + propId);
     }
+    // Prop payout follows the posted choice odds (American), same formula the client uses
+    // for moneylines; +100 keeps the historical stake * 2.
+    const propOdds = Number(choice.odds);
+    const propPayout = ENG.calculatePotentialPayout(
+      stake,
+      "ml",
+      Number.isFinite(propOdds) && propOdds !== 0 ? propOdds : 100
+    );
     const docData = {
       ownerId,
       season,
@@ -194,8 +203,9 @@ function priceSelection(sel, lines, ownerId, season, week, nowIso) {
       threshold: Number(prop.threshold || 0),
       pickLabel: choice.label,
       side,
+      odds: Number.isFinite(propOdds) && propOdds !== 0 ? propOdds : 100,
       amount: stake,
-      potentialPayout: stake * 2,
+      potentialPayout: propPayout,
       lockTimeMs: lines.lockTimeMs,
       status: "pending",
       placedAt: nowIso,
@@ -239,37 +249,58 @@ async function handlePlaceBets(db, payload, opts) {
     throw makeError(400, "invalid-argument", "selections must contain between 1 and 20 bets.");
   }
 
-  let candidateHash = "";
-  if (typeof payload.passcode === "string" && payload.passcode.trim().length > 0) {
-    candidateHash = sha256Hex(payload.passcode);
-  } else if (typeof payload.passcodeHash === "string" && payload.passcodeHash.trim().length === 64) {
-    candidateHash = payload.passcodeHash.trim().toLowerCase();
-  } else {
-    throw makeError(403, "permission-denied", "Incorrect passcode — bet not placed.");
+  // requestId is mandatory so every slip is replay-protected.
+  const requestIdRaw = payload.requestId;
+  if (typeof requestIdRaw !== "string" || requestIdRaw.length === 0 || requestIdRaw.length > 64 || requestIdRaw.indexOf("/") !== -1) {
+    throw makeError(400, "invalid-argument", "requestId is required and must be a string of length 1..64.");
   }
+  const requestId = requestIdRaw;
+
+  const nowMs = (opts && typeof opts.nowMs === "number") ? opts.nowMs : Date.now();
+  const clientIp = String((opts && opts.clientIp) || "unknown");
+
+  // Brute-force lockout (per owner and per IP).
+  const lock = await rateLimit.checkLockout(db, ownerId, clientIp, nowMs);
+  if (lock.locked) {
+    const err = makeError(429, "resource-exhausted", "Too many incorrect passcode attempts. Try again in " + Math.ceil(lock.retryAfterMs / 60000) + " min.");
+    err.retryAfterMs = lock.retryAfterMs;
+    throw err;
+  }
+
+  // Plaintext passcode only. A passcodeHash is never accepted as a credential (PR10-1):
+  // hashes leaked from old public docs or browser storage must not place bets.
+  const rejectPasscode = async () => {
+    await rateLimit.recordFailure(db, ownerId, clientIp, nowMs);
+    const after = await rateLimit.checkLockout(db, ownerId, clientIp, nowMs);
+    if (after.locked) {
+      const err = makeError(429, "resource-exhausted", "Too many incorrect passcode attempts. Try again in " + Math.ceil(after.retryAfterMs / 60000) + " min.");
+      err.retryAfterMs = after.retryAfterMs;
+      throw err;
+    }
+    throw makeError(403, "permission-denied", "Incorrect passcode — bet not placed.");
+  };
+
+  if (Object.prototype.hasOwnProperty.call(payload, "passcodeHash")) {
+    await rejectPasscode();
+  }
+  if (typeof payload.passcode !== "string" || payload.passcode.trim().length === 0 || payload.passcode.length > 256) {
+    await rejectPasscode();
+  }
+  const candidateHash = sha256Hex(payload.passcode);
 
   const secretSnap = await db.collection("faab_member_secrets").doc(ownerId).get();
   if (!secretSnap.exists) {
-    throw makeError(403, "permission-denied", "Incorrect passcode — bet not placed.");
+    await rejectPasscode();
   }
   const storedHash = (secretSnap.data() || {}).passcodeHash;
   if (!timingSafeHexEqual(candidateHash, storedHash)) {
-    throw makeError(403, "permission-denied", "Incorrect passcode — bet not placed.");
+    await rejectPasscode();
   }
-
-  const requestIdRaw = payload.requestId || payload.proofId || null;
-  let requestId = null;
-  if (requestIdRaw != null) {
-    if (typeof requestIdRaw !== "string" || requestIdRaw.length === 0 || requestIdRaw.length > 64) {
-      throw makeError(400, "invalid-argument", "requestId must be a string of length 1..64.");
-    }
-    requestId = requestIdRaw;
-  }
+  await rateLimit.clearOwnerFailures(db, ownerId);
 
   const leagueId = String((opts && opts.leagueId) || sleeper.DEFAULT_LEAGUE_ID);
   const lines = await getOrCreateWeekLines(db, { season, week, leagueId });
 
-  const nowMs = (opts && typeof opts.nowMs === "number") ? opts.nowMs : Date.now();
   if (nowMs >= Number(lines.lockTimeMs)) {
     throw makeError(400, "failed-precondition", "Betting is locked for Week " + week + ".");
   }

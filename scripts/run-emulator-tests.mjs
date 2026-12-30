@@ -82,7 +82,7 @@ const child = spawn(
     "--only",
     "functions,firestore",
     "--project",
-    "nut-league-faab",
+    "demo-nut-pr10",
     "node scripts/test-sportsbook-server.mjs"
   ],
   {
