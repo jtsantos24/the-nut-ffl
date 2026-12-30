@@ -2768,7 +2768,7 @@
     <div class="panel">
       <h2 class="panel-title">The NUT Fantasy Football Constitution &mdash; 2026 Season</h2>
       <p class="panel-sub">Click any article to expand it.</p>
-      <p class="panel-sub"><em>Draft. This revised constitution is effective immediately and applies to the 2026 season.</em></p>
+      <p class="panel-sub"><em>This revised constitution is effective immediately and applies to the 2026 season.</em></p>
       <details class="const-article" open>
         <summary>Article I &mdash; League Officers</summary>
         <div class="const-body">
@@ -2880,7 +2880,7 @@
       <details class="const-article">
         <summary>Article VII &mdash; Trades and Waivers</summary>
         <div class="const-body">
-          <p><strong>Transaction fees:</strong> $1 per waiver or free-agent pickup and $2 total per trade. Releasing a player without picking up another player is free. Transaction fees go to the league bank for draft-day food and drinks.</p>
+          <p><strong>Transaction fees:</strong> $1 per waiver or free-agent pickup, and $1 per team ($2 total) per trade. Releasing a player without picking up another player is free. Transaction fees go to the league bank for draft-day food and drinks.</p>
           <p><strong>Waivers:</strong> Each team receives a <strong>4,000 FAAB</strong> budget for the season in Sleeper. Managers submit bids to claim players on waivers, with a minimum bid of 0. Equal bids are decided by waiver priority. FAAB is league play currency and is separate from the cash transaction fees.</p>
           <p><strong>Trades:</strong> Trades can be made between any managers within Sleeper&#x27;s rules. Managers may trade players and draft picks, including picks for future seasons.</p>
           <p>There is <strong>no league veto vote</strong>. Accepted trades have no review period and are processed by Sleeper. The commissioner may still act on collusion under Rules &amp; Ethics.</p>
@@ -3016,10 +3016,10 @@
         <tbody id="ledgerBody"></tbody>
       </table></div>
       <p class="const-note" style="margin-top:10px;">
-        League Dues shows the standard $130 entry fee for every team, not individual payment status &mdash; this site has no payment system, so it can't confirm who has actually paid. Across all 12 teams, the league collects $1,560: $1,210 toward end-of-year payouts and $350 toward weekly bonus games ($25 for each of the 14 regular-season weeks). No portion of the entry fee is set aside for the championship trophy. Transaction Tax ($2 total per trade, $1/waiver move) goes to the League Bank shown above, and Weekly Bonus Total ($25 per bonus game won) &mdash; both live from this season's real Sleeper data. Betting Ledger is each team's net FAAB from the FAAB Betting Lines game &mdash; play money, not real dollars. Projected Payout estimates the Championship-bracket prize (1st $780 &middot; 2nd $300 &middot; 3rd $130) from today's regular-season standing; it's a snapshot, not a playoff prediction, since the actual champion is decided by the bracket, not regular-season record.
+        League Dues shows the standard $130 entry fee for every team, not individual payment status &mdash; this site has no payment system, so it can't confirm who has actually paid. Across all 12 teams, the league collects $1,560: $1,210 toward end-of-year payouts and $350 toward weekly bonus games ($25 for each of the 14 regular-season weeks). No portion of the entry fee is set aside for the championship trophy. Transaction Tax ($1 per team per trade, $2 total; $1/waiver move) goes to the League Bank shown above, and Weekly Bonus Total ($25 per bonus game won) &mdash; both live from this season's real Sleeper data. Betting Ledger is each team's net FAAB from the FAAB Betting Lines game &mdash; play money, not real dollars. Projected Payout estimates the Championship-bracket prize (1st $780 &middot; 2nd $300 &middot; 3rd $130) from today's regular-season standing; it's a snapshot, not a playoff prediction, since the actual champion is decided by the bracket, not regular-season record.
       </p>
       <p class="const-note" id="ledgerTradeFeeNote" style="margin-top:10px;">
-        Trade fee: $2 total per trade, split $1 per team by default. The final split between the teams has not been decided. The default applies to all completed trades shown for the 2026 season.
+        Trade fee: $1 per team, $2 total per trade, applied to every completed trade in the 2026 season.
       </p>
     </div>
   </div>
@@ -5086,7 +5086,7 @@ function renderHeadToHead(ownerId){
 }
 
 // ---------- SEASON TRANSACTIONS (trades + waiver/FA moves) ----------
-// Rates match Constitution Article VII: $2 total per trade, $1 per waiver/free-agent move.
+// Rates match Constitution Article VII: $1 per team, $2 total per trade, $1 per waiver/free-agent move.
 // The split has not been decided; by default each of the two teams pays $1.
 const TRANSACTION_FEE_TRADE = 1;
 const TRANSACTION_FEE_WAIVER = 1;
@@ -5173,7 +5173,7 @@ function renderTransactions(rosterId){
 
   el.innerHTML =
     '<div class="alltime-title">2026 transaction tax</div>' +
-    '<p class="panel-sub" style="margin:-4px 0 12px;">$2 total per trade (default split: $1 per team), $1 per waiver/free-agent move &mdash; goes to the League Bank.</p>' +
+    '<p class="panel-sub" style="margin:-4px 0 12px;">$1 per team per trade ($2 total), $1 per waiver/free-agent move &mdash; goes to the League Bank.</p>' +
     '<div class="alltime-summary">' +
       '<div><div class="num">' + s.trades + '</div><div class="lbl">Trades</div></div>' +
       '<div><div class="num">' + s.waivers + '</div><div class="lbl">Waiver/FA moves</div></div>' +
