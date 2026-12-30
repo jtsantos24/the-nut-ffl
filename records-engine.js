@@ -269,10 +269,13 @@
           (winners || []).forEach(m => {
             const wk = playoffStart + (m.r || 1) - 1;
             const isChamp = m.p === 1;
+            // Placement games (3rd/4th: p=3, 5th/6th: p=5) sit in the winners bracket
+            // but are not championship-path games; FantasyHoff counts them as consolation.
+            const isPlacement = m.p != null && m.p !== 1;
             [m.t1, m.t2].forEach(rid => {
               if (typeof rid === "number") {
                 winnersRosters.add(rid);
-                stageByWeekRoster[wk + "_" + rid] = isChamp ? "championship" : "playoffs";
+                stageByWeekRoster[wk + "_" + rid] = isPlacement ? "consolation" : (isChamp ? "championship" : "playoffs");
               }
             });
           });
@@ -365,7 +368,11 @@
           };
         });
 
-        const players = await playersPromise;
+        // Do not block the core archive on Sleeper's ~15 MB player database.
+        // Records contents and the team-level chapters only need names once a
+        // player-level chapter or page asks for them (see ensurePlayers).
+        this.playersPromise = playersPromise;
+        const players = {};
 
         // Unified manager directory across all seasons (keyed by ownerId)
         const managers = {};
@@ -386,9 +393,22 @@
         });
 
         this.core = { seasons, managers, players };
+        playersPromise.then(p => {
+          this.core.players = p || {};
+          this.playersReady = true;
+        });
         return this.core;
       })();
       return this.corePromise;
+    },
+
+    playersPromise: null,
+    playersReady: false,
+    async ensurePlayers() {
+      const core = await this.loadCore();
+      if (this.playersReady) return core.players;
+      if (this.playersPromise) await this.playersPromise;
+      return core.players;
     },
 
     async loadTransactions() {
@@ -1668,6 +1688,13 @@
     chapterCache: new Map()
   };
 
+  function rbHistorySnapshot() {
+    return { view: state.view, chapterId: state.chapterId, recordId: state.recordId };
+  }
+  function rbPushHistory() {
+    if (typeof window.dsPushRecordHistory === "function") window.dsPushRecordHistory(rbHistorySnapshot());
+  }
+
   function filterKey(chId) {
     const f = state.filters;
     return [chId, f.seasonMode, f.seasonYear, f.fromYear, f.toYear, f.stage, f.position, NutArchive.txData ? 1 : 0, NutArchive.rawStats ? 1 : 0].join("|");
@@ -1675,6 +1702,7 @@
 
   async function ensureChapterComputed(chId) {
     const core = await NutArchive.loadCore();
+    if (chId === "IV" || chId === "VI") await NutArchive.ensurePlayers();
     if (chId === "VI" && !NutArchive.txData) {
       await NutArchive.loadTransactions();
     }
@@ -1691,9 +1719,14 @@
     const topRank = rows[0].rank;
     const tied = rows.filter(r => r.rank === topRank);
     const valStr = formatRecordValue(rec, rows[0].val, state.measure);
-    let holder = tied[0].holder;
-    if (tied.length === 2) holder = tied[0].holder + " & " + tied[1].holder;
-    else if (tied.length > 2) holder = tied[0].holder + ", " + tied[1].holder + " +" + (tied.length - 2) + " more";
+    // Dedupe identical holder labels, and join pair labels ("A & B") with "and"
+    const holders = [];
+    tied.forEach(r => { if (r.holder && !holders.includes(r.holder)) holders.push(r.holder); });
+    if (!holders.length) holders.push(tied[0].holder);
+    const pairLabels = holders.some(h => String(h).includes(" & "));
+    let holder = holders[0];
+    if (holders.length === 2) holder = holders[0] + (pairLabels ? " and " : " & ") + holders[1];
+    else if (holders.length > 2) holder = holders[0] + ", " + holders[1] + " +" + (holders.length - 2) + " more";
     return { value: valStr, holder, ties: tied.length > 1 ? tied.length : 0, detail: tied[0].detail || "" };
   }
 
@@ -1850,11 +1883,13 @@
     }
     document.getElementById("rbBeginBtn")?.addEventListener("click", () => {
       state.view = "detail"; state.chapterId = "I"; state.recordId = RECORD_CATALOG[0].id; state.measure = "total"; state.showFull = false;
+      rbPushHistory();
       renderRecordBook();
     });
     mount.querySelectorAll("[data-rb-ch]").forEach(btn => {
       btn.addEventListener("click", () => {
         state.view = "chapter"; state.chapterId = btn.dataset.rbCh;
+        rbPushHistory();
         renderRecordBook();
       });
     });
@@ -1863,6 +1898,7 @@
         const rec = RECORD_BY_ID[btn.dataset.rbRec];
         if (!rec) return;
         state.view = "detail"; state.chapterId = rec.chapter; state.recordId = rec.id; state.measure = "total"; state.showFull = false;
+        rbPushHistory();
         renderRecordBook();
       });
     });
@@ -1945,13 +1981,14 @@
       bodyHtml;
 
     wireFilterBar(mount);
-    document.getElementById("rbBackContents")?.addEventListener("click", () => { state.view = "contents"; renderRecordBook(); });
+    document.getElementById("rbBackContents")?.addEventListener("click", () => { state.view = "contents"; rbPushHistory(); renderRecordBook(); });
     mount.querySelectorAll("[data-rb-ch]").forEach(btn => {
-      btn.addEventListener("click", () => { state.chapterId = btn.dataset.rbCh; renderRecordBook(); });
+      btn.addEventListener("click", () => { if (state.chapterId !== btn.dataset.rbCh || state.view !== "chapter") { state.view = "chapter"; state.chapterId = btn.dataset.rbCh; rbPushHistory(); } renderRecordBook(); });
     });
     mount.querySelectorAll("[data-rb-rec]").forEach(btn => {
       btn.addEventListener("click", () => {
         state.view = "detail"; state.recordId = btn.dataset.rbRec; state.measure = "total"; state.showFull = false; state.showAbout = false;
+        rbPushHistory();
         renderRecordBook();
       });
     });
@@ -2054,12 +2091,12 @@
       '</div>';
 
     wireFilterBar(mount);
-    document.getElementById("rbToContents")?.addEventListener("click", () => { state.view = "contents"; renderRecordBook(); });
-    document.getElementById("rbToChapter")?.addEventListener("click", () => { state.view = "chapter"; renderRecordBook(); });
+    document.getElementById("rbToContents")?.addEventListener("click", () => { state.view = "contents"; rbPushHistory(); renderRecordBook(); });
+    document.getElementById("rbToChapter")?.addEventListener("click", () => { state.view = "chapter"; rbPushHistory(); renderRecordBook(); });
     document.getElementById("rbAboutBtn")?.addEventListener("click", () => { state.showAbout = !state.showAbout; const b = document.getElementById("rbAboutBox"); if (b) b.style.display = state.showAbout ? "block" : "none"; });
     document.getElementById("rbToggleFull")?.addEventListener("click", () => { state.showFull = !state.showFull; renderRecordBook(); });
-    document.getElementById("rbPrevPage")?.addEventListener("click", () => { state.recordId = prevRec.id; state.measure = "total"; state.showFull = false; renderRecordBook(); });
-    document.getElementById("rbNextPage")?.addEventListener("click", () => { state.recordId = nextRec.id; state.measure = "total"; state.showFull = false; renderRecordBook(); });
+    document.getElementById("rbPrevPage")?.addEventListener("click", () => { state.recordId = prevRec.id; state.chapterId = prevRec.chapter; state.measure = "total"; state.showFull = false; rbPushHistory(); renderRecordBook(); });
+    document.getElementById("rbNextPage")?.addEventListener("click", () => { state.recordId = nextRec.id; state.chapterId = nextRec.chapter; state.measure = "total"; state.showFull = false; rbPushHistory(); renderRecordBook(); });
     mount.querySelectorAll("[data-rb-m]").forEach(btn => {
       btn.addEventListener("click", () => { state.measure = btn.dataset.rbM; renderRecordBook(); });
     });
@@ -2116,12 +2153,29 @@
     renderRecordBook,
     openChapter(chId) {
       state.view = "chapter"; state.chapterId = chId;
+      rbPushHistory();
       renderRecordBook();
     },
     openRecord(recId) {
       const r = RECORD_BY_ID[recId];
       if (!r) return;
       state.view = "detail"; state.chapterId = r.chapter; state.recordId = r.id; state.measure = "total"; state.showFull = false;
+      rbPushHistory();
+      renderRecordBook();
+    },
+    getHistory() {
+      return rbHistorySnapshot();
+    },
+    applyHistory(rb) {
+      rb = rb || { view: "contents" };
+      if (rb.view === "detail" && rb.recordId && RECORD_BY_ID[rb.recordId]) {
+        const r = RECORD_BY_ID[rb.recordId];
+        state.view = "detail"; state.recordId = r.id; state.chapterId = r.chapter;
+      } else if (rb.view === "chapter") {
+        state.view = "chapter"; state.chapterId = rb.chapterId || "I";
+      } else {
+        state.view = "contents";
+      }
       renderRecordBook();
     }
   };

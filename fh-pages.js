@@ -202,6 +202,7 @@
     }
 
     const core = await NR.NutArchive.loadCore();
+    await NR.NutArchive.ensurePlayers();
     const txData = await NR.NutArchive.loadTransactions();
 
     const seasonsDesc = core.seasons.slice().reverse();
@@ -445,6 +446,7 @@
       mount.innerHTML = '<article class="ds-card" style="text-align:center;padding:28px"><h3 class="ds-serif" style="color:#fff">Loading League Player Archive…</h3></article>';
     }
     const core = await NR.NutArchive.loadCore();
+    await NR.NutArchive.ensurePlayers();
 
     const careerMap = {};
     const latestSeason = core.seasons[core.seasons.length - 1];
@@ -619,6 +621,7 @@
     if (!mount || !getNR()) return;
     const NR = getNR();
     const core = await NR.NutArchive.loadCore();
+    await NR.NutArchive.ensurePlayers();
     const s = core.seasons[core.seasons.length - 1];
     const rosterList = Object.values(s.rosters);
     if (!lineupOwnerId || !rosterList.find(r => r.ownerId === lineupOwnerId)) {
@@ -693,6 +696,7 @@
     if (!mount || !getNR()) return;
     const NR = getNR();
     const core = await NR.NutArchive.loadCore();
+    await NR.NutArchive.ensurePlayers();
     const txData = await NR.NutArchive.loadTransactions();
     const s = core.seasons[core.seasons.length - 1];
 
@@ -764,6 +768,7 @@
     if (!mount || !getNR()) return;
     const NR = getNR();
     const core = await NR.NutArchive.loadCore();
+    await NR.NutArchive.ensurePlayers();
     const txData = await NR.NutArchive.loadTransactions();
     const s = core.seasons[core.seasons.length - 1];
     const rosterList = Object.values(s.rosters);
@@ -865,6 +870,7 @@
       mount.innerHTML = '<article class="ds-card" style="text-align:center;padding:28px"><h3 class="ds-serif" style="color:#fff">Calculating Composite Global Rank…</h3></article>';
     }
     const core = await NR.NutArchive.loadCore();
+    await NR.NutArchive.ensurePlayers();
     const txData = await NR.NutArchive.loadTransactions();
 
     const fAll = { seasonMode: "all", manager: "all", stage: "all", position: "all" };
@@ -917,6 +923,7 @@
       mount.innerHTML = '<article class="ds-card" style="text-align:center;padding:28px"><h3 class="ds-serif" style="color:#fff">Loading 2023–2026 Transaction Archive…</h3></article>';
     }
     const core = await NR.NutArchive.loadCore();
+    await NR.NutArchive.ensurePlayers();
     const txData = await NR.NutArchive.loadTransactions();
 
     const ch6 = NR.computeChapterData(core, txData, null, "VI", {

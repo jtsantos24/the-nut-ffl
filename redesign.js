@@ -430,8 +430,20 @@
     closeDrawer();
 
     if (!skipHash) {
+      // Push a history entry so browser Back returns to the previous in-app view
+      // instead of leaving the site.
       try {
-        history.replaceState({ page: pageKey, sub: subKey }, "", "#" + pageKey);
+        const rb = pageKey === "records" && window.NutRecords && window.NutRecords.getHistory
+          ? window.NutRecords.getHistory() : null;
+        const prev = history.state;
+        const url = "#" + pageKey + (rb && rb.view && rb.view !== "contents"
+          ? (rb.view === "detail" ? "/rec/" + rb.recordId : "/ch/" + rb.chapterId) : "");
+        const st = { ds: true, page: pageKey, sub: subKey || null, rb };
+        if (prev && prev.ds && prev.page === pageKey && (prev.sub || null) === (subKey || null)) {
+          history.replaceState(st, "", url);
+        } else {
+          history.pushState(st, "", url);
+        }
       } catch (_) {}
     }
 
@@ -1630,7 +1642,11 @@
         const page = btn.closest(".ds-page");
         if (!page) return;
         const pageKey = page.id.replace("ds-page-", "");
+        const wasActive = btn.classList.contains("active");
         setSubTab(pageKey, btn.dataset.sub);
+        if (!wasActive) {
+          try { history.pushState({ ds: true, page: pageKey, sub: btn.dataset.sub, rb: null }, "", "#" + pageKey); } catch (_) {}
+        }
       });
     });
 
@@ -1676,6 +1692,34 @@
     });
   }
 
+  function parseRecordHash() {
+    const parts = (window.location.hash || "").replace(/^#/, "").split("/");
+    if (parts[0] !== "records") return null;
+    if (parts[1] === "ch" && parts[2]) return { view: "chapter", chapterId: parts[2] };
+    if (parts[1] === "rec" && parts[2]) return { view: "detail", recordId: decodeURIComponent(parts[2]) };
+    return { view: "contents" };
+  }
+
+  window.addEventListener("popstate", function (e) {
+    const st = e.state && e.state.ds ? e.state : null;
+    const hPage = (window.location.hash || "").replace(/^#/, "").split("/")[0];
+    const page = st ? st.page : (hPage || "home");
+    navigate(page || "home", st ? st.sub : null, true);
+    if ((page === "records") && window.NutRecords && window.NutRecords.applyHistory) {
+      const rb = st && st.rb ? st.rb : (parseRecordHash() || { view: "contents" });
+      window.NutRecords.applyHistory(rb);
+    }
+  });
+
+  window.dsPushRecordHistory = function (rb) {
+    try {
+      const url = "#records" + (rb && rb.view === "detail" ? "/rec/" + rb.recordId : (rb && rb.view === "chapter" ? "/ch/" + rb.chapterId : ""));
+      const prev = history.state;
+      if (prev && prev.ds && prev.page === "records" && JSON.stringify(prev.rb || null) === JSON.stringify(rb || null)) return;
+      history.pushState({ ds: true, page: "records", sub: null, rb }, "", url);
+    } catch (_) {}
+  };
+
   function init() {
     mountLegacySections();
     wireUi();
@@ -1688,6 +1732,11 @@
     const hPage = (window.location.hash || "").replace(/^#/, "").split("/")[0];
     const startPage = qPage || hPage || "home";
     navigate(startPage, null, true);
+    try {
+      const rb0 = parseRecordHash();
+      history.replaceState({ ds: true, page: currentPage, sub: null, rb: rb0 }, "", location.hash || ("#" + currentPage));
+      if (rb0 && window.NutRecords && window.NutRecords.applyHistory) window.NutRecords.applyHistory(rb0);
+    } catch (_) {}
 
     // Progressive refresh as async Sleeper / Nutcast / Firestore calls settle
     [1200, 3000, 6500].forEach(ms => setTimeout(renderAllLiveViews, ms));

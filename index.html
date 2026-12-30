@@ -6959,6 +6959,9 @@ function goToTeam(teamName, skipPush){
 }
 
 window.addEventListener("popstate", function(e){
+  // Dark sportsbook redesign entries are handled by redesign.js / records-engine.js.
+  if(e.state && e.state.ds) return;
+  if(document.getElementById("ds-page-home")) return;
   const state = e.state || {section: "home"};
   goToSection(state.section, true);
   if(state.team) showTeamDetail(state.team);
