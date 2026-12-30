@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="bonus.css">
 <link rel="stylesheet" href="draft-page.css">
 <link rel="stylesheet" href="playoffs-page.css">
+<link rel="stylesheet" href="franchise-page.css">
 <style>
 
   :root{
@@ -2291,7 +2292,7 @@
         <div>
           <div class="ds-eyebrow">Franchise Headquarters</div>
           <h2>Franchises</h2>
-          <p>Browse any franchise's trophy case, league-calculated Manager Rating, and all-time H2H rivals &amp; nemeses.</p>
+          <p>Pick any of the 12 franchises to see its roster value, Sleeper lineup, draft picks, history, rivals, trades, and money.</p>
         </div>
       </div>
       <div class="ds-subtabs">
@@ -6790,7 +6791,7 @@ window.addEventListener("popstate", function(e){
 
 if(new URLSearchParams(window.location.search).get("page") === "props"){
   safeHistoryReplace({section: "props"}, location.pathname + location.search + "#props");
-} else if(!["#power", "#power/lines", "#power-rankings", "#constitution", "#ledger", "#trades", "#faab", "#betting", "#props", "#bonus", "#sportsbook", "#draft", "#draftsummary", "#playoffs", "#throne"].includes(window.location.hash)){
+} else if(!["#power", "#power/lines", "#power-rankings", "#constitution", "#ledger", "#trades", "#faab", "#betting", "#props", "#bonus", "#sportsbook", "#draft", "#draftsummary", "#playoffs", "#throne", "#franchise"].includes(window.location.hash)){
   safeHistoryReplace({section: "home"}, "#home");
 }
 
@@ -10316,5 +10317,6 @@ startKeyDateCountdowns();
 <script src="redesign.js"></script>
 <script src="draft-page.js"></script>
 <script src="playoffs-page.js"></script>
+<script src="franchise-page.js"></script>
 </body>
 </html>

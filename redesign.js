@@ -993,7 +993,17 @@
   // =========================================================================
   // RENDER: MY FRANCHISE
   // =========================================================================
+  // Bridge for the Franchises redesign (franchise-page.js): exposes the existing
+  // Manager Rating calculation and weekly-score loader without changing them.
+  window.NutFranchiseBridge = {
+    computeAdvancedMetrics,
+    ensureWeeklyScores,
+    weeklyReady: function () { return Array.isArray(weeklyScoresCache); },
+    getTrophyBg
+  };
+
   function renderFranchisePage() {
+    if (window.NutFranchisePage) { window.NutFranchisePage.render(); return; }
     const mount = document.getElementById("dsFranchiseMount");
     if (!mount) return;
     const { rows } = computeAdvancedMetrics();
