@@ -1,0 +1,349 @@
+"use strict";
+
+const crypto = require("crypto");
+const ENG = require("../sportsbook-engine.js");
+const sleeper = require("./sleeper.js");
+const { getOrCreateWeekLines } = require("./lines.js");
+
+function makeError(httpStatus, code, message) {
+  const err = new Error(message);
+  err.httpStatus = httpStatus;
+  err.code = code;
+  return err;
+}
+
+function sha256Hex(raw) {
+  return crypto.createHash("sha256").update(String(raw || "").trim(), "utf8").digest("hex");
+}
+
+function timingSafeHexEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  if (a.length !== 64 || b.length !== 64) return false;
+  if (!/^[0-9a-f]{64}$/i.test(a) || !/^[0-9a-f]{64}$/i.test(b)) return false;
+  const bufA = Buffer.from(a.toLowerCase(), "hex");
+  const bufB = Buffer.from(b.toLowerCase(), "hex");
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function findMatchup(lines, r1, r2) {
+  const a = Number(r1);
+  const b = Number(r2);
+  return (lines.matchups || []).find(
+    (m) => (m.rosterA === a && m.rosterB === b) || (m.rosterA === b && m.rosterB === a)
+  ) || null;
+}
+
+function priceSelection(sel, lines, ownerId, season, week, nowIso) {
+  if (!sel || typeof sel !== "object") {
+    throw makeError(400, "invalid-argument", "Invalid selection object.");
+  }
+  const marketType = String(sel.marketType || "");
+  const stake = Number(sel.stake != null ? sel.stake : sel.amount);
+  if (!Number.isInteger(stake) || stake < ENG.CONFIG.MIN_STAKE || stake > ENG.CONFIG.MAX_STAKE) {
+    throw makeError(
+      400,
+      "invalid-argument",
+      "Stake must be an integer between " + ENG.CONFIG.MIN_STAKE + " and " + ENG.CONFIG.MAX_STAKE + "."
+    );
+  }
+
+  if (marketType === "spread") {
+    const pickRosterId = Number(sel.pickRosterId);
+    const oppRosterId = Number(sel.oppRosterId);
+    if (!Number.isInteger(pickRosterId) || !Number.isInteger(oppRosterId) || pickRosterId === oppRosterId) {
+      throw makeError(400, "invalid-argument", "Invalid spread matchup rosters.");
+    }
+    const m = findMatchup(lines, pickRosterId, oppRosterId);
+    if (!m) {
+      throw makeError(400, "invalid-argument", "Spread matchup not found in posted week lines.");
+    }
+    const isA = m.rosterA === pickRosterId;
+    const spread = isA ? m.spreadA : m.spreadB;
+    const pickTeamName = isA ? m.teamAName : m.teamBName;
+    const oppTeamName = isA ? m.teamBName : m.teamAName;
+    return {
+      collection: "faab_wagers",
+      stake,
+      docData: {
+        ownerId,
+        season,
+        week,
+        pickRosterId,
+        pickTeamName,
+        oppRosterId,
+        oppTeamName,
+        spread,
+        amount: stake,
+        potentialPayout: stake * 2,
+        status: "pending",
+        placedAt: nowIso,
+        settledAt: null,
+        finalPickScore: null,
+        finalOppScore: null,
+        source: "server"
+      }
+    };
+  }
+
+  if (marketType === "ml") {
+    const pickRosterId = Number(sel.pickRosterId);
+    const oppRosterId = Number(sel.oppRosterId);
+    if (!Number.isInteger(pickRosterId) || !Number.isInteger(oppRosterId) || pickRosterId === oppRosterId) {
+      throw makeError(400, "invalid-argument", "Invalid moneyline matchup rosters.");
+    }
+    const m = findMatchup(lines, pickRosterId, oppRosterId);
+    if (!m) {
+      throw makeError(400, "invalid-argument", "Moneyline matchup not found in posted week lines.");
+    }
+    const isA = m.rosterA === pickRosterId;
+    const americanOdds = isA ? m.mlA : m.mlB;
+    const pickTeamName = isA ? m.teamAName : m.teamBName;
+    const oppTeamName = isA ? m.teamBName : m.teamAName;
+    const potentialPayout = ENG.calculatePotentialPayout(stake, "ml", americanOdds);
+    return {
+      collection: "faab_market_wagers",
+      stake,
+      docData: {
+        ownerId,
+        season,
+        week,
+        marketType: "ml",
+        pickRosterId,
+        oppRosterId,
+        pickTeamName,
+        oppTeamName,
+        americanOdds,
+        pickLabel: pickTeamName + " ML " + ENG.formatAmericanOdds(americanOdds),
+        side: isA ? "a" : "b",
+        amount: stake,
+        potentialPayout,
+        lockTimeMs: lines.lockTimeMs,
+        status: "pending",
+        placedAt: nowIso,
+        settledAt: null,
+        finalPickScore: null,
+        finalOppScore: null,
+        finalMetric: null,
+        resultSummary: null,
+        source: "server"
+      }
+    };
+  }
+
+  if (marketType === "ou") {
+    const rosterA = Number(sel.rosterA);
+    const rosterB = Number(sel.rosterB);
+    const side = String(sel.side || "");
+    if (side !== "over" && side !== "under") {
+      throw makeError(400, "invalid-argument", "O/U side must be over or under.");
+    }
+    const m = findMatchup(lines, rosterA, rosterB);
+    if (!m) {
+      throw makeError(400, "invalid-argument", "O/U matchup not found in posted week lines.");
+    }
+    const potentialPayout = stake * 2;
+    return {
+      collection: "faab_market_wagers",
+      stake,
+      docData: {
+        ownerId,
+        season,
+        week,
+        marketType: "ou",
+        rosterA: m.rosterA,
+        rosterB: m.rosterB,
+        teamAName: m.teamAName,
+        teamBName: m.teamBName,
+        totalLine: m.totalLine,
+        pickLabel: (side === "over" ? "Over " : "Under ") + m.totalLine.toFixed(1) + " (" + m.teamAName + " vs " + m.teamBName + ")",
+        side,
+        amount: stake,
+        potentialPayout,
+        lockTimeMs: lines.lockTimeMs,
+        status: "pending",
+        placedAt: nowIso,
+        settledAt: null,
+        finalPickScore: null,
+        finalOppScore: null,
+        finalMetric: null,
+        resultSummary: null,
+        source: "server"
+      }
+    };
+  }
+
+  if (marketType === "prop") {
+    const propId = String(sel.propId || "");
+    const side = String(sel.side || "");
+    const prop = (lines.props || []).find((p) => p.propId === propId);
+    if (!prop) {
+      throw makeError(400, "invalid-argument", "Prop not found in posted week lines: " + propId);
+    }
+    const choice = (prop.choices || []).find((c) => c.side === side);
+    if (!choice) {
+      throw makeError(400, "invalid-argument", "Invalid choice side for prop " + propId);
+    }
+    const docData = {
+      ownerId,
+      season,
+      week,
+      marketType: "prop",
+      propId: prop.propId,
+      propKind: prop.propKind,
+      propQuestion: prop.question,
+      threshold: Number(prop.threshold || 0),
+      pickLabel: choice.label,
+      side,
+      amount: stake,
+      potentialPayout: stake * 2,
+      lockTimeMs: lines.lockTimeMs,
+      status: "pending",
+      placedAt: nowIso,
+      settledAt: null,
+      finalPickScore: null,
+      finalOppScore: null,
+      finalMetric: null,
+      resultSummary: null,
+      source: "server"
+    };
+    if (prop.rosterA != null) docData.rosterA = Number(prop.rosterA);
+    if (prop.rosterB != null) docData.rosterB = Number(prop.rosterB);
+    return {
+      collection: "faab_market_wagers",
+      stake,
+      docData
+    };
+  }
+
+  throw makeError(400, "invalid-argument", "Unsupported marketType: " + marketType);
+}
+
+async function handlePlaceBets(db, payload, opts) {
+  if (!payload || typeof payload !== "object") {
+    throw makeError(400, "invalid-argument", "Request body must be a JSON object.");
+  }
+
+  const ownerId = typeof payload.ownerId === "string" ? payload.ownerId.trim() : "";
+  if (!ownerId) {
+    throw makeError(400, "invalid-argument", "ownerId is required.");
+  }
+
+  const season = String(payload.season || sleeper.DEFAULT_SEASON);
+  const week = Number(payload.week);
+  if (!Number.isInteger(week) || week < 1 || week > 18) {
+    throw makeError(400, "invalid-argument", "week must be an integer between 1 and 18.");
+  }
+
+  const selections = Array.isArray(payload.selections) ? payload.selections : [];
+  if (selections.length === 0 || selections.length > 20) {
+    throw makeError(400, "invalid-argument", "selections must contain between 1 and 20 bets.");
+  }
+
+  let candidateHash = "";
+  if (typeof payload.passcode === "string" && payload.passcode.trim().length > 0) {
+    candidateHash = sha256Hex(payload.passcode);
+  } else if (typeof payload.passcodeHash === "string" && payload.passcodeHash.trim().length === 64) {
+    candidateHash = payload.passcodeHash.trim().toLowerCase();
+  } else {
+    throw makeError(403, "permission-denied", "Incorrect passcode — bet not placed.");
+  }
+
+  const secretSnap = await db.collection("faab_member_secrets").doc(ownerId).get();
+  if (!secretSnap.exists) {
+    throw makeError(403, "permission-denied", "Incorrect passcode — bet not placed.");
+  }
+  const storedHash = (secretSnap.data() || {}).passcodeHash;
+  if (!timingSafeHexEqual(candidateHash, storedHash)) {
+    throw makeError(403, "permission-denied", "Incorrect passcode — bet not placed.");
+  }
+
+  const requestIdRaw = payload.requestId || payload.proofId || null;
+  let requestId = null;
+  if (requestIdRaw != null) {
+    if (typeof requestIdRaw !== "string" || requestIdRaw.length === 0 || requestIdRaw.length > 64) {
+      throw makeError(400, "invalid-argument", "requestId must be a string of length 1..64.");
+    }
+    requestId = requestIdRaw;
+  }
+
+  const leagueId = String((opts && opts.leagueId) || sleeper.DEFAULT_LEAGUE_ID);
+  const lines = await getOrCreateWeekLines(db, { season, week, leagueId });
+
+  const nowMs = (opts && typeof opts.nowMs === "number") ? opts.nowMs : Date.now();
+  if (nowMs >= Number(lines.lockTimeMs)) {
+    throw makeError(400, "failed-precondition", "Betting is locked for Week " + week + ".");
+  }
+
+  const nowIso = new Date(nowMs).toISOString();
+  const priced = selections.map((sel) => priceSelection(sel, lines, ownerId, season, week, nowIso));
+  const totalStake = priced.reduce((sum, item) => sum + item.stake, 0);
+
+  const txResult = await db.runTransaction(async (tx) => {
+    const acctRef = db.collection("faab_accounts").doc(ownerId);
+    const reqRef = requestId ? db.collection("sportsbook_requests").doc(requestId) : null;
+
+    const reads = [tx.get(acctRef)];
+    if (reqRef) reads.push(tx.get(reqRef));
+    const snaps = await Promise.all(reads);
+
+    const acctSnap = snaps[0];
+    const reqSnap = reqRef ? snaps[1] : null;
+
+    if (reqSnap && reqSnap.exists) {
+      throw makeError(409, "already-exists", "Duplicate requestId / proof replay rejected.");
+    }
+    if (!acctSnap.exists) {
+      throw makeError(409, "failed-precondition", "FAAB account not initialized for this team.");
+    }
+
+    const acct = acctSnap.data() || {};
+    const available = Number(acct.available);
+    if (!Number.isFinite(available) || totalStake > available) {
+      throw makeError(
+        400,
+        "failed-precondition",
+        "Insufficient FAAB balance (available: " + (Number.isFinite(available) ? available : 0) + ", requested: " + totalStake + ")."
+      );
+    }
+
+    const nextAvailable = available - totalStake;
+    const nextOpenStake = Number(acct.openStake || 0) + totalStake;
+
+    if (reqRef) {
+      tx.set(reqRef, { ownerId, createdAt: nowIso, totalStake, count: priced.length });
+    }
+
+    tx.update(acctRef, {
+      available: nextAvailable,
+      openStake: nextOpenStake,
+      updatedAt: nowIso
+    });
+
+    const wagerIds = [];
+    priced.forEach((item) => {
+      const ref = db.collection(item.collection).doc();
+      tx.set(ref, item.docData);
+      wagerIds.push({ collection: item.collection, id: ref.id, marketType: item.docData.marketType || "spread", amount: item.stake, potentialPayout: item.docData.potentialPayout });
+    });
+
+    return {
+      placedCount: priced.length,
+      totalStake,
+      remainingAvailable: nextAvailable,
+      wagerIds
+    };
+  });
+
+  return {
+    ok: true,
+    season,
+    week,
+    ...txResult
+  };
+}
+
+module.exports = {
+  sha256Hex,
+  timingSafeHexEqual,
+  handlePlaceBets
+};

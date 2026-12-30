@@ -3114,6 +3114,13 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "647781551960",
   appId: "1:647781551960:web:bf518edd9b373692155f2d"
 };
+
+// Sportsbook Server Mode: when true, bet slips submit through the Cloud Function
+// placeBets (enforcing passcodes, server lines, lock times, odds, and FAAB balances)
+// and ML / O/U / League Props are enabled. Keep false until Cloud Functions are deployed
+// (see CUTOVER.md).
+window.SPORTSBOOK_SERVER_MODE = false;
+window.SPORTSBOOK_FUNCTIONS_URL = "https://us-west1-nut-league-faab.cloudfunctions.net";
 </script>
 <script type="module">
 // Loads the Firebase SDK and hands a small function bridge to the classic script below via
@@ -8130,6 +8137,7 @@ function loadFaabBudgets(){
 // to a boolean (or a Promise of one in Firebase mode) so settleAllPendingWagers() can treat
 // both modes the same way.
 function settlePendingWagersForWeek(week, pairs){
+  if(window.SPORTSBOOK_SERVER_MODE) return Promise.resolve(false);
   const targets = FAAB_WAGERS.filter(function(w){ return w.status === "pending" && w.week === week; });
   const localChanges = [];
   const remoteUpdates = [];

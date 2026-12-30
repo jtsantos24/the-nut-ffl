@@ -19,6 +19,7 @@
   };
 
   let MARKET_WAGERS = []; // live from faab_market_wagers (or emulator / local mock)
+  let SERVER_ACCOUNTS = {}; // ownerId -> faab_accounts/{ownerId} (server mode)
   let MARKET_SUBSCRIBED = false;
   let FINAL_WEEK_CACHE = null; // cached previous-week matchups for Final view toggle
   let FINAL_WEEK_LOADING = false;
@@ -37,16 +38,44 @@
     sheetOpen: false
   };
 
-  // Feature flag: new-market writes are strictly OFF unless ?sbtest=1 AND emulator/test mock.
-  function isNewMarketsWriteEnabled() {
+  // Server mode flag: switches slip submission to Cloud Function placeBets and enables ML / O/U / Props.
+  function isServerMode() {
+    if (window.SPORTSBOOK_SERVER_MODE === true) return true;
     try {
       const p = new URLSearchParams(window.location.search);
-      if (p.get("sbtest") !== "1") return false;
-      if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)) return false;
-      return !!(window.__FAAB_USING_EMULATOR || window.__FAAB_TEST_MOCK_FB);
+      // Test-only server mode: ?sbserver=1, only on localhost pages and only against the emulator.
+      if (p.get("sbserver") === "1" && isLocalPage() && window.__FAAB_USING_EMULATOR) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  // Emulator hooks are only honored when the page itself is served from localhost (PR #9 guard).
+  function isLocalPage() {
+    try {
+      return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
     } catch (_) {
       return false;
     }
+  }
+
+  function getFunctionsBaseUrl() {
+    if (window.__FAAB_USING_EMULATOR && isLocalPage()) {
+      try {
+        const p = new URLSearchParams(window.location.search);
+        const reqHost = p.get("emuHost") || "127.0.0.1";
+        const host = /^(localhost|127\.0\.0\.1)$/.test(reqHost) ? reqHost : "127.0.0.1";
+        const reqPort = Number(p.get("emuFnPort") || 5001);
+        const port = Number.isInteger(reqPort) && reqPort > 0 && reqPort < 65536 ? reqPort : 5001;
+        const proj = (window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.projectId) || "nut-league-faab";
+        return "http://" + host + ":" + port + "/" + proj + "/us-west1";
+      } catch (_) {}
+    }
+    return String(window.SPORTSBOOK_FUNCTIONS_URL || "https://us-west1-nut-league-faab.cloudfunctions.net").replace(/\/+$/, "");
+  }
+
+  // Feature flag: new markets (ML, O/U, League Props) are enabled ONLY in server mode.
+  function isNewMarketsWriteEnabled() {
+    return isServerMode();
   }
 
   function esc(s) {
@@ -129,8 +158,12 @@
     });
   }
 
-  // Combined balance across BOTH faab_wagers and faab_market_wagers so nobody can over-bet.
+  // Combined balance across BOTH faab_wagers and faab_market_wagers.
+  // In server mode, prefers the authoritative server-maintained faab_accounts/{ownerId}.available.
   function getCombinedAvailableFaab(ownerId) {
+    if (isServerMode() && SERVER_ACCOUNTS[ownerId] && typeof SERVER_ACCOUNTS[ownerId].available === "number") {
+      return Math.round(SERVER_ACCOUNTS[ownerId].available * 100) / 100;
+    }
     if (!isNewMarketsWriteEnabled() && typeof getAvailableFaab === "function") {
       return getAvailableFaab(ownerId);
     }
@@ -157,19 +190,27 @@
       fb.onSnapshot(fb.collection(fb.db, "faab_market_wagers"), function (snap) {
         MARKET_WAGERS = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
         render();
-        if (isNewMarketsWriteEnabled()) {
+        if (isNewMarketsWriteEnabled() && !isServerMode()) {
           settleAllPendingMarketWagers();
         }
       }, function () {
         // Collection may not be readable on production before rules deploy; stay quiet.
         MARKET_WAGERS = [];
       });
+      if (isServerMode()) {
+        fb.onSnapshot(fb.collection(fb.db, "faab_accounts"), function (snap) {
+          const next = {};
+          snap.docs.forEach(function (d) { next[d.id] = d.data(); });
+          SERVER_ACCOUNTS = next;
+          render();
+        }, function () {});
+      }
     } catch (_) {}
   }
 
   // Idempotent settlement for faab_market_wagers ONLY. Never touches faab_wagers!
   function settlePendingMarketWagersForWeek(week, pairs) {
-    if (!isNewMarketsWriteEnabled()) return Promise.resolve(false);
+    if (isServerMode() || !isNewMarketsWriteEnabled()) return Promise.resolve(false);
     const targets = MARKET_WAGERS.filter(function (w) {
       return w.status === "pending" && Number(w.week) === Number(week);
     });
@@ -399,6 +440,78 @@
       render();
       if (typeof showBettingToast === "function") showBettingToast(slipSuccessMessage(submitted));
       return Promise.resolve();
+    }
+
+    // Server mode: call Cloud Function placeBets (enforces passcode, lock, lines, odds, and FAAB balance atomically).
+    if (isServerMode()) {
+      const cachedHash = rawPasscode ? null : faabCachedPasscodeHash(ownerId);
+      if (!rawPasscode && !cachedHash) {
+        if (typeof showBettingToast === "function") showBettingToast("Enter your team passcode first.");
+        return Promise.reject({ code: "no-passcode" });
+      }
+      const selections = state.picks.map(function (p) {
+        const sel = { marketType: p.marketType, stake: Math.round(Number(p.stake)) };
+        if (p.marketType === "spread" || p.marketType === "ml") {
+          sel.pickRosterId = Number(p.pickRosterId);
+          sel.oppRosterId = Number(p.oppRosterId);
+        } else if (p.marketType === "ou") {
+          sel.rosterA = Number(p.rosterA);
+          sel.rosterB = Number(p.rosterB);
+          sel.side = p.side;
+        } else if (p.marketType === "prop") {
+          sel.propId = p.propId;
+          sel.side = p.side;
+        }
+        return sel;
+      });
+      const reqBody = {
+        ownerId: ownerId,
+        season: season,
+        week: Number(board.week),
+        selections: selections,
+        requestId: typeof faabNewProofId === "function" ? faabNewProofId() : ("req_" + Date.now().toString(36))
+      };
+      if (rawPasscode) reqBody.passcode = rawPasscode;
+      else reqBody.passcodeHash = cachedHash;
+
+      return fetch(getFunctionsBaseUrl() + "/placeBets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reqBody)
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (!res.ok || !data.ok) {
+            throw { code: data.code || "server-error", message: data.error || "Bet rejected." };
+          }
+          return data;
+        });
+      }).then(function (data) {
+        const rememberPromise = rawPasscode
+          ? faabHashPasscode(rawPasscode).then(function (h) {
+              if (typeof faabRememberPasscodeHash === "function") faabRememberPasscodeHash(ownerId, h);
+            }).catch(function () {})
+          : Promise.resolve();
+        return rememberPromise.then(function () {
+          const count = data.placedCount || state.picks.length;
+          state.picks = [];
+          state.sheetOpen = false;
+          render();
+          if (typeof showBettingToast === "function") {
+            showBettingToast("Placed " + count + (count === 1 ? " bet" : " bets") + " (" + fmtNum(data.totalStake || stats.totalStake) + " FAAB).");
+          }
+          return data;
+        });
+      }).catch(function (err) {
+        if (err && err.code === "permission-denied") {
+          if (typeof faabForgetPasscodeHash === "function") faabForgetPasscodeHash(ownerId);
+          if (typeof showBettingToast === "function") showBettingToast("Incorrect passcode — bet not placed.");
+        } else if (err && err.message) {
+          if (typeof showBettingToast === "function") showBettingToast(err.message);
+        } else {
+          if (typeof showBettingToast === "function") showBettingToast("Could not place bet slip — check your connection.");
+        }
+        throw err;
+      });
     }
 
     const hashPromise = rawPasscode
@@ -1374,6 +1487,7 @@
   window.NutSportsbook = {
     render: render,
     state: state,
+    isServerMode: isServerMode,
     isNewMarketsWriteEnabled: isNewMarketsWriteEnabled,
     getCombinedAvailableFaab: getCombinedAvailableFaab,
     getMarketWagers: function () { return MARKET_WAGERS.slice(); },

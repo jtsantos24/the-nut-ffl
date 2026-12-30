@@ -1,0 +1,574 @@
+#!/usr/bin/env node
+/**
+ * Comprehensive Firebase Emulator (Functions + Firestore) test suite for Sportsbook Server Mode.
+ * Reproduces every attack case from Maya's PR #8 QA report (PR8-1 through PR8-4 + passcode + replay)
+ * plus happy paths (multi-bet slip, win/loss/push settlement, idempotency, backfill, CORS, and rules).
+ */
+import fs from "node:fs";
+import crypto from "node:crypto";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const admin = require("../functions/node_modules/firebase-admin");
+const ENG = require("../functions/sportsbook-engine.js");
+
+const PROJECT_ID = "nut-league-faab";
+const FN_BASE = "http://127.0.0.1:5001/" + PROJECT_ID + "/us-west1";
+const FS_REST = "http://127.0.0.1:8080/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
+const MOCK_SLEEPER = process.env.SLEEPER_API_BASE || "http://127.0.0.1:18999";
+const ADMIN_SECRET = process.env.SPORTSBOOK_ADMIN_SECRET || "test-admin-secret-1234567890";
+
+if (!admin.apps.length) {
+  admin.initializeApp({ projectId: PROJECT_ID });
+}
+const db = admin.firestore();
+
+const sha256 = (s) => crypto.createHash("sha256").update(String(s).trim(), "utf8").digest("hex");
+
+const PASS_ALPHA = "alpha-pass-2026";
+const PASS_BETA = "beta-pass-2026";
+const PASS_GAMMA = "gamma-pass-2026";
+const PASS_NOACCT = "noacct-pass-2026";
+
+let passed = 0;
+let failed = 0;
+const resultsByCategory = {};
+
+async function test(category, name, fn) {
+  if (!resultsByCategory[category]) resultsByCategory[category] = { passed: 0, failed: 0 };
+  try {
+    await fn();
+    passed++;
+    resultsByCategory[category].passed++;
+    console.log("  PASS [" + category + "]: " + name);
+  } catch (err) {
+    failed++;
+    resultsByCategory[category].failed++;
+    console.error("  FAIL [" + category + "]: " + name + " -> " + (err && err.message ? err.message : err));
+  }
+}
+
+async function postFn(name, body, headers = {}) {
+  const res = await fetch(FN_BASE + "/" + name, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, headers: res.headers, data };
+}
+
+// Unauthenticated client REST helpers (enforces firestore.rules!)
+async function clientGet(docPath) {
+  const res = await fetch(FS_REST + "/" + docPath);
+  return { status: res.status, ok: res.ok };
+}
+async function clientPatch(docPath, fields) {
+  const keys = Object.keys(fields);
+  const mask = keys.map((k) => "updateMask.fieldPaths=" + encodeURIComponent(k)).join("&");
+  const res = await fetch(FS_REST + "/" + docPath + "?" + mask, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fields })
+  });
+  return { status: res.status, ok: res.ok };
+}
+async function clientCreate(collectionPath, docId, fields) {
+  const res = await fetch(FS_REST + "/" + collectionPath + "?documentId=" + encodeURIComponent(docId), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fields })
+  });
+  return { status: res.status, ok: res.ok };
+}
+async function clientDelete(docPath) {
+  const res = await fetch(FS_REST + "/" + docPath, { method: "DELETE" });
+  return { status: res.status, ok: res.ok };
+}
+
+// Seed initial Firestore state via Admin SDK
+const FUTURE_LOCK = Date.now() + 24 * 60 * 60 * 1000;
+const PAST_LOCK = Date.now() - 24 * 60 * 60 * 1000;
+
+await db.collection("sportsbook_config").doc("schedule").set({
+  seasons: {
+    "2026": {
+      "16": PAST_LOCK,
+      "17": FUTURE_LOCK
+    }
+  }
+});
+
+await db.collection("faab_member_secrets").doc("owner_alpha").set({ passcodeHash: sha256(PASS_ALPHA) });
+await db.collection("faab_member_secrets").doc("owner_beta").set({ passcodeHash: sha256(PASS_BETA) });
+await db.collection("faab_member_secrets").doc("owner_gamma").set({ passcodeHash: sha256(PASS_GAMMA) });
+await db.collection("faab_member_secrets").doc("owner_noacct").set({ passcodeHash: sha256(PASS_NOACCT) });
+
+// Pre-existing wagers for backfill verification:
+// owner_alpha: Sleeper remaining = 200 - 0 = 200; won +25 profit, lost -10, pending 15 => settledNet=+15, openStake=15, available=200
+await db.collection("faab_wagers").doc("pre_alpha_won").set({
+  ownerId: "owner_alpha", season: "2026", week: 15, pickRosterId: 1, oppRosterId: 2,
+  pickTeamName: "Alpha Squad", oppTeamName: "Beta Squad", spread: -3.5,
+  amount: 25, potentialPayout: 50, status: "won", placedAt: new Date().toISOString()
+});
+await db.collection("faab_market_wagers").doc("pre_alpha_lost").set({
+  ownerId: "owner_alpha", season: "2026", week: 15, marketType: "ou",
+  amount: 10, potentialPayout: 20, status: "lost", placedAt: new Date().toISOString()
+});
+await db.collection("faab_wagers").doc("pre_alpha_pending").set({
+  ownerId: "owner_alpha", season: "2026", week: 17, pickRosterId: 1, oppRosterId: 2,
+  pickTeamName: "Alpha Squad", oppTeamName: "Beta Squad", spread: -3.5,
+  amount: 15, potentialPayout: 30, status: "pending", placedAt: new Date().toISOString()
+});
+
+// owner_beta: Sleeper remaining = 200 - 50 = 150; lost -50 => available = 100
+await db.collection("faab_wagers").doc("pre_beta_lost").set({
+  ownerId: "owner_beta", season: "2026", week: 15, pickRosterId: 2, oppRosterId: 1,
+  pickTeamName: "Beta Squad", oppTeamName: "Alpha Squad", spread: 3.5,
+  amount: 50, potentialPayout: 100, status: "lost", placedAt: new Date().toISOString()
+});
+
+console.log("=== Sportsbook Server Mode Emulator Test Suite ===");
+
+// 0. Sync & CORS
+await test("sync", "functions/sportsbook-engine.js matches root sportsbook-engine.js", async () => {
+  const a = fs.readFileSync(new URL("../sportsbook-engine.js", import.meta.url), "utf8");
+  const b = fs.readFileSync(new URL("../functions/sportsbook-engine.js", import.meta.url), "utf8");
+  assert.equal(a, b);
+});
+
+await test("cors", "DENY disallowed Origin (https://evil.example) on OPTIONS and POST", async () => {
+  const resOpt = await fetch(FN_BASE + "/placeBets", {
+    method: "OPTIONS",
+    headers: { Origin: "https://evil.example" }
+  });
+  assert.equal(resOpt.headers.get("access-control-allow-origin"), null);
+  const resPost = await fetch(FN_BASE + "/placeBets", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: "https://evil.example" },
+    body: JSON.stringify({ ownerId: "owner_alpha" })
+  });
+  assert.equal(resPost.status, 403);
+  assert.equal(resPost.headers.get("access-control-allow-origin"), null);
+});
+
+await test("cors", "ALLOW https://www.thenutfriends.com and https://thenutfriends.com", async () => {
+  for (const origin of ["https://www.thenutfriends.com", "https://thenutfriends.com"]) {
+    const res = await fetch(FN_BASE + "/placeBets", {
+      method: "OPTIONS",
+      headers: { Origin: origin }
+    });
+    assert.equal(res.status, 204);
+    assert.equal(res.headers.get("access-control-allow-origin"), origin);
+  }
+});
+
+// 1. Attack: No balance doc (PR8-1)
+await test("attack-no-balance", "DENY placeBets when faab_accounts/{ownerId} does not exist", async () => {
+  const r = await postFn("placeBets", {
+    ownerId: "owner_noacct",
+    passcode: PASS_NOACCT,
+    season: "2026",
+    week: 17,
+    selections: [{ marketType: "spread", pickRosterId: 1, oppRosterId: 2, stake: 10 }]
+  });
+  assert.equal(r.status, 409);
+  assert.equal(r.data.code, "failed-precondition");
+});
+
+// 2. Backfill auth + happy path
+await test("backfill", "DENY backfillAccounts without admin secret", async () => {
+  const r = await postFn("backfillAccounts", { season: "2026" });
+  assert.equal(r.status, 403);
+});
+
+await test("backfill", "ALLOW backfillAccounts with admin secret and verify balances", async () => {
+  const r = await postFn(
+    "backfillAccounts",
+    { season: "2026" },
+    { Authorization: "Bearer " + ADMIN_SECRET }
+  );
+  assert.equal(r.status, 200);
+  assert.equal(r.data.ok, true);
+  assert.equal(r.data.accountCount, 4);
+
+  const alphaAcct = (await db.collection("faab_accounts").doc("owner_alpha").get()).data();
+  assert.equal(alphaAcct.sleeperRemaining, 200);
+  assert.equal(alphaAcct.settledNet, 15);
+  assert.equal(alphaAcct.openStake, 15);
+  assert.equal(alphaAcct.available, 200);
+
+  const betaAcct = (await db.collection("faab_accounts").doc("owner_beta").get()).data();
+  assert.equal(betaAcct.sleeperRemaining, 150);
+  assert.equal(betaAcct.settledNet, -50);
+  assert.equal(betaAcct.openStake, 0);
+  assert.equal(betaAcct.available, 100);
+});
+
+// 3. Attack: Over-limit single & cumulative (PR8-1)
+await test("attack-over-limit", "DENY single wager exceeding available balance (150 > 100)", async () => {
+  const r = await postFn("placeBets", {
+    ownerId: "owner_beta",
+    passcode: PASS_BETA,
+    season: "2026",
+    week: 17,
+    selections: [{ marketType: "ml", pickRosterId: 2, oppRosterId: 1, stake: 150 }]
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.data.code, "failed-precondition");
+});
+
+await test("attack-over-limit", "DENY huge spread wager (999999)", async () => {
+  const r = await postFn("placeBets", {
+    ownerId: "owner_beta",
+    passcode: PASS_BETA,
+    season: "2026",
+    week: 17,
+    selections: [{ marketType: "spread", pickRosterId: 2, oppRosterId: 1, stake: 999999 }]
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.data.code, "invalid-argument");
+});
+
+await test("attack-over-limit", "DENY second cumulative bet (80 + 80 > 100)", async () => {
+  const r1 = await postFn("placeBets", {
+    ownerId: "owner_beta",
+    passcode: PASS_BETA,
+    season: "2026",
+    week: 17,
+    selections: [{ marketType: "ml", pickRosterId: 2, oppRosterId: 1, stake: 80 }]
+  });
+  assert.equal(r1.status, 200);
+  assert.equal(r1.data.remainingAvailable, 20);
+
+  const r2 = await postFn("placeBets", {
+    ownerId: "owner_beta",
+    passcode: PASS_BETA,
+    season: "2026",
+    week: 17,
+    selections: [{ marketType: "ml", pickRosterId: 2, oppRosterId: 1, stake: 80 }]
+  });
+  assert.equal(r2.status, 400);
+  assert.equal(r2.data.code, "failed-precondition");
+});
+
+// 4. Attack: Split stakes across collections (PR8-1)
+await test("attack-split-stakes", "DENY split slip (spread 60 + market 60 > 100) and sequential split", async () => {
+  await db.collection("faab_accounts").doc("owner_gamma").update({ available: 100, openStake: 0 });
+  const rSplit = await postFn("placeBets", {
+    ownerId: "owner_gamma",
+    passcode: PASS_GAMMA,
+    season: "2026",
+    week: 17,
+    selections: [
+      { marketType: "spread", pickRosterId: 3, oppRosterId: 4, stake: 60 },
+      { marketType: "ml", pickRosterId: 3, oppRosterId: 4, stake: 60 }
+    ]
+  });
+  assert.equal(rSplit.status, 400);
+  assert.equal(rSplit.data.code, "failed-precondition");
+
+  const r1 = await postFn("placeBets", {
+    ownerId: "owner_gamma",
+    passcode: PASS_GAMMA,
+    season: "2026",
+    week: 17,
+    selections: [{ marketType: "spread", pickRosterId: 3, oppRosterId: 4, stake: 60 }]
+  });
+  assert.equal(r1.status, 200);
+  assert.equal(r1.data.remainingAvailable, 40);
+
+  const r2 = await postFn("placeBets", {
+    ownerId: "owner_gamma",
+    passcode: PASS_GAMMA,
+    season: "2026",
+    week: 17,
+    selections: [{ marketType: "ou", rosterA: 3, rosterB: 4, side: "over", stake: 60 }]
+  });
+  assert.equal(r2.status, 400);
+  assert.equal(r2.data.code, "failed-precondition");
+});
+
+// 5. Attack: Racing concurrent writes (PR8-1)
+await test("attack-race", "DENY concurrent racing writes exceeding balance (3x 60 on 100 -> only 1 wins)", async () => {
+  await db.collection("faab_accounts").doc("owner_gamma").update({ available: 100, openStake: 0 });
+  const responses = await Promise.all([
+    postFn("placeBets", { ownerId: "owner_gamma", passcode: PASS_GAMMA, season: "2026", week: 17, selections: [{ marketType: "ml", pickRosterId: 3, oppRosterId: 4, stake: 60 }] }),
+    postFn("placeBets", { ownerId: "owner_gamma", passcode: PASS_GAMMA, season: "2026", week: 17, selections: [{ marketType: "ml", pickRosterId: 3, oppRosterId: 4, stake: 60 }] }),
+    postFn("placeBets", { ownerId: "owner_gamma", passcode: PASS_GAMMA, season: "2026", week: 17, selections: [{ marketType: "spread", pickRosterId: 3, oppRosterId: 4, stake: 60 }] })
+  ]);
+  const okCount = responses.filter((r) => r.status === 200).length;
+  const deniedCount = responses.filter((r) => r.status === 400).length;
+  assert.equal(okCount, 1);
+  assert.equal(deniedCount, 2);
+  const acct = (await db.collection("faab_accounts").doc("owner_gamma").get()).data();
+  assert.equal(acct.available, 40);
+  assert.equal(acct.openStake, 60);
+});
+
+// 6. Attack: Forged lock time / locked week (PR8-2)
+await test("attack-forged-lock", "DENY Week 16 spread and market bets even with forged future lockTimeMs", async () => {
+  const rSpread = await postFn("placeBets", {
+    ownerId: "owner_alpha",
+    passcode: PASS_ALPHA,
+    season: "2026",
+    week: 16,
+    lockTimeMs: FUTURE_LOCK,
+    selections: [{ marketType: "spread", pickRosterId: 1, oppRosterId: 2, stake: 10, lockTimeMs: FUTURE_LOCK }]
+  });
+  assert.equal(rSpread.status, 400);
+  assert.equal(rSpread.data.code, "failed-precondition");
+
+  const rMarket = await postFn("placeBets", {
+    ownerId: "owner_alpha",
+    passcode: PASS_ALPHA,
+    season: "2026",
+    week: 16,
+    lockTimeMs: FUTURE_LOCK,
+    selections: [{ marketType: "ml", pickRosterId: 1, oppRosterId: 2, stake: 10, lockTimeMs: FUTURE_LOCK }]
+  });
+  assert.equal(rMarket.status, 400);
+  assert.equal(rMarket.data.code, "failed-precondition");
+});
+
+// 7. Attack: Forged odds & payout (PR8-3)
+await test("attack-forged-odds", "Server ignores client-forged ML odds (+100000) and payout (100000) and computes from posted lines", async () => {
+  const r = await postFn("placeBets", {
+    ownerId: "owner_alpha",
+    passcode: PASS_ALPHA,
+    season: "2026",
+    week: 17,
+    selections: [
+      {
+        marketType: "ml",
+        pickRosterId: 1,
+        oppRosterId: 2,
+        stake: 10,
+        americanOdds: 100000,
+        potentialPayout: 100000
+      }
+    ]
+  });
+  assert.equal(r.status, 200);
+  const wId = r.data.wagerIds[0].id;
+  const stored = (await db.collection("faab_market_wagers").doc(wId).get()).data();
+  const lines = (await db.collection("sportsbook_lines").doc("2026_17").get()).data();
+  const matchup = lines.matchups.find((m) => m.rosterA === 1 && m.rosterB === 2);
+  const expectedPayout = ENG.calculatePotentialPayout(10, "ml", matchup.mlA);
+  assert.equal(stored.americanOdds, matchup.mlA);
+  assert.equal(stored.potentialPayout, expectedPayout);
+  assert.notEqual(stored.potentialPayout, 100000);
+});
+
+// 8. Attack: Bad passcode
+await test("attack-bad-passcode", "DENY wrong passcode and wrong passcodeHash", async () => {
+  const r1 = await postFn("placeBets", {
+    ownerId: "owner_alpha",
+    passcode: "wrong-passcode",
+    season: "2026",
+    week: 17,
+    selections: [{ marketType: "spread", pickRosterId: 1, oppRosterId: 2, stake: 10 }]
+  });
+  assert.equal(r1.status, 403);
+  assert.equal(r1.data.code, "permission-denied");
+
+  const r2 = await postFn("placeBets", {
+    ownerId: "owner_alpha",
+    passcodeHash: sha256("wrong-passcode"),
+    season: "2026",
+    week: 17,
+    selections: [{ marketType: "spread", pickRosterId: 1, oppRosterId: 2, stake: 10 }]
+  });
+  assert.equal(r2.status, 403);
+  assert.equal(r2.data.code, "permission-denied");
+});
+
+// 9. Attack: Proof / requestId replay
+await test("attack-replay", "DENY replayed requestId without double-charging balance", async () => {
+  const before = (await db.collection("faab_accounts").doc("owner_alpha").get()).data().available;
+  const r1 = await postFn("placeBets", {
+    ownerId: "owner_alpha",
+    passcode: PASS_ALPHA,
+    season: "2026",
+    week: 17,
+    requestId: "replay_test_proof_1",
+    selections: [{ marketType: "spread", pickRosterId: 1, oppRosterId: 2, stake: 10 }]
+  });
+  assert.equal(r1.status, 200);
+  const afterFirst = (await db.collection("faab_accounts").doc("owner_alpha").get()).data().available;
+  assert.equal(afterFirst, before - 10);
+
+  const r2 = await postFn("placeBets", {
+    ownerId: "owner_alpha",
+    passcode: PASS_ALPHA,
+    season: "2026",
+    week: 17,
+    requestId: "replay_test_proof_1",
+    selections: [{ marketType: "spread", pickRosterId: 1, oppRosterId: 2, stake: 10 }]
+  });
+  assert.equal(r2.status, 409);
+  assert.equal(r2.data.code, "already-exists");
+  const afterReplay = (await db.collection("faab_accounts").doc("owner_alpha").get()).data().available;
+  assert.equal(afterReplay, afterFirst);
+});
+
+// 10. Attack: Client-side settle & direct Firestore writes (PR8-4 + locked rules)
+await test("attack-client-settle", "DENY client-side settle on faab_wagers and faab_market_wagers + DENY unauthenticated settleWeek", async () => {
+  const s1 = await clientPatch("faab_wagers/pre_alpha_pending", { status: { stringValue: "won" } });
+  assert.equal(s1.ok, false);
+  assert.equal(s1.status, 403);
+
+  const marketSnap = await db.collection("faab_market_wagers").where("status", "==", "pending").limit(1).get();
+  const marketId = marketSnap.docs[0].id;
+  const s2 = await clientPatch("faab_market_wagers/" + marketId, { status: { stringValue: "won" } });
+  assert.equal(s2.ok, false);
+  assert.equal(s2.status, 403);
+
+  const s3 = await postFn("settleWeek", { season: "2026", week: 17 });
+  assert.equal(s3.status, 403);
+});
+
+await test("rules-lockdown", "Client can READ wagers/accounts/lines, CANNOT write/delete them or read secrets/config", async () => {
+  assert.equal((await clientGet("faab_wagers/pre_alpha_pending")).ok, true);
+  assert.equal((await clientGet("faab_accounts/owner_alpha")).ok, true);
+  assert.equal((await clientGet("sportsbook_lines/2026_17")).ok, true);
+
+  assert.equal((await clientGet("faab_member_secrets/owner_alpha")).status, 403);
+  assert.equal((await clientGet("sportsbook_config/schedule")).status, 403);
+  assert.equal((await clientGet("sportsbook_requests/replay_test_proof_1")).status, 403);
+
+  assert.equal((await clientCreate("faab_accounts", "hacker", { available: { integerValue: "99999" } })).status, 403);
+  assert.equal((await clientCreate("sportsbook_lines", "2026_99", { week: { integerValue: "99" } })).status, 403);
+  assert.equal((await clientCreate("faab_wagers", "direct_spread", { ownerId: { stringValue: "owner_alpha" } })).status, 403);
+  assert.equal((await clientCreate("faab_market_wagers", "direct_mkt", { ownerId: { stringValue: "owner_alpha" } })).status, 403);
+  assert.equal((await clientDelete("faab_wagers/pre_alpha_pending")).status, 403);
+});
+
+await test("rules-unchanged", "Non-sportsbook collections (gotw_picks, faab_members) retain ec64c60 behavior", async () => {
+  const g = await clientCreate("gotw_picks", "2026_17_test", {
+    season: { stringValue: "2026" },
+    week: { integerValue: "17" },
+    a: { integerValue: "1" },
+    b: { integerValue: "2" }
+  });
+  assert.equal(g.ok, true);
+  const m = await clientCreate("faab_members", "owner_new_test", {
+    team: { stringValue: "New Test Team" }
+  });
+  assert.equal(m.ok, true);
+});
+
+// 11. Happy path: Multi-bet slip (spread + ML + O/U + prop) + settlement (win, loss, push) + idempotency
+await test("happy-path", "Multi-bet slip (all 4 types) + settleWeek (win/loss/push) + idempotent re-run", async () => {
+  // Use a clean team account for exact accounting verification
+  await db.collection("faab_accounts").doc("owner_beta").set({
+    ownerId: "owner_beta", rosterId: 2, team: "Beta Squad", season: "2026",
+    sleeperRemaining: 150, openStake: 0, settledNet: 0, available: 150, updatedAt: new Date().toISOString()
+  });
+
+  // Ensure lines exist and read exact O/U totalLine so we can engineer an exact O/U PUSH!
+  const linesSnap = await db.collection("sportsbook_lines").doc("2026_17").get();
+  const lines = linesSnap.data();
+  const m1 = lines.matchups.find((m) => m.rosterA === 1 && m.rosterB === 2);
+  const m2 = lines.matchups.find((m) => m.rosterA === 3 && m.rosterB === 4);
+
+  // Place 4 bets in one atomic slip (total stake = 10 + 10 + 10 + 10 = 40):
+  // 1) Spread: roster 1 (Alpha) -> will WIN
+  // 2) ML: roster 2 (Beta) -> will LOSE
+  // 3) O/U: m2 over totalLine -> we will set m2 scores to sum EXACTLY to m2.totalLine -> PUSH!
+  // 4) Prop: w17_hi under 230 -> max score will be 200 -> WIN!
+  const slip = await postFn("placeBets", {
+    ownerId: "owner_beta",
+    passcode: PASS_BETA,
+    season: "2026",
+    week: 17,
+    selections: [
+      { marketType: "spread", pickRosterId: 1, oppRosterId: 2, stake: 10 },
+      { marketType: "ml", pickRosterId: 2, oppRosterId: 1, stake: 10 },
+      { marketType: "ou", rosterA: m2.rosterA, rosterB: m2.rosterB, side: "over", stake: 10 },
+      { marketType: "prop", propId: "w17_hi", side: "under", stake: 10 }
+    ]
+  });
+  assert.equal(slip.status, 200);
+  assert.equal(slip.data.placedCount, 4);
+  assert.equal(slip.data.totalStake, 40);
+  assert.equal(slip.data.remainingAvailable, 110);
+
+  // Clear any earlier pending bets for owner_beta from attack tests so math is isolated
+  const oldBeta = await db.collection("faab_market_wagers").where("ownerId", "==", "owner_beta").where("status", "==", "pending").get();
+  const slipIds = new Set(slip.data.wagerIds.map((x) => x.id));
+  for (const d of oldBeta.docs) {
+    if (!slipIds.has(d.id)) await d.ref.delete();
+  }
+
+  // Post final Week 17 scores on mock Sleeper:
+  // m1: roster 1 = 200, roster 2 = 150 (roster 1 wins by 50 -> covers any spread up to 29.5; roster 2 ML loses)
+  // m2: roster 3 + roster 4 = exact m2.totalLine (O/U PUSH!)
+  const halfTotal = Math.floor(m2.totalLine / 2);
+  const otherHalf = Number((m2.totalLine - halfTotal).toFixed(2));
+  await fetch(MOCK_SLEEPER + "/_control/matchups", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      week: 17,
+      matchups: [
+        { matchup_id: 1, roster_id: 1, points: 200 },
+        { matchup_id: 1, roster_id: 2, points: 150 },
+        { matchup_id: 2, roster_id: 3, points: halfTotal },
+        { matchup_id: 2, roster_id: 4, points: otherHalf }
+      ]
+    })
+  });
+
+  // Settle Week 17 via admin endpoint (force: true since Week 17 lock is in future in test)
+  const settled1 = await postFn(
+    "settleWeek",
+    { season: "2026", week: 17, force: true },
+    { Authorization: "Bearer " + ADMIN_SECRET }
+  );
+  assert.equal(settled1.status, 200);
+  assert.equal(settled1.data.ok, true);
+  assert.ok(settled1.data.settledSpread >= 1);
+  assert.ok(settled1.data.settledMarket >= 3);
+
+  // Verify each of the 4 slip wagers' final status:
+  const statuses = {};
+  for (const item of slip.data.wagerIds) {
+    const snap = await db.collection(item.collection).doc(item.id).get();
+    statuses[item.marketType] = snap.data().status;
+  }
+  assert.equal(statuses.spread, "won");
+  assert.equal(statuses.ml, "lost");
+  assert.equal(statuses.ou, "push");
+  assert.equal(statuses.prop, "won");
+
+  // Verify exact faab_accounts math for owner_beta:
+  // Start: 150. Staked 40 -> 110.
+  // Won spread (+20 return, +10 profit), Lost ML (+0 return, -10 net), Push O/U (+10 return, 0 net), Won prop (+20 return, +10 profit)
+  // Expected available = 110 + 20 + 0 + 10 + 20 = 160; settledNet = +10 - 10 + 0 + 10 = +10; openStake = 0!
+  const acctAfter = (await db.collection("faab_accounts").doc("owner_beta").get()).data();
+  assert.equal(acctAfter.openStake, 0);
+  assert.equal(acctAfter.settledNet, 10);
+  assert.equal(acctAfter.available, 160);
+
+  // Idempotency check: re-running settleWeek must settle 0 wagers and leave balance untouched!
+  const settled2 = await postFn(
+    "settleWeek",
+    { season: "2026", week: 17, force: true },
+    { Authorization: "Bearer " + ADMIN_SECRET }
+  );
+  assert.equal(settled2.status, 200);
+  assert.equal(settled2.data.settledSpread, 0);
+  assert.equal(settled2.data.settledMarket, 0);
+  const acctAfter2 = (await db.collection("faab_accounts").doc("owner_beta").get()).data();
+  assert.equal(acctAfter2.available, 160);
+  assert.equal(acctAfter2.settledNet, 10);
+});
+
+console.log("\n=== CATEGORY BREAKDOWN ===");
+for (const [cat, c] of Object.entries(resultsByCategory)) {
+  console.log("  " + cat + ": " + c.passed + " passed, " + c.failed + " failed");
+}
+console.log("TOTAL: " + passed + " passed, " + failed + " failed");
+if (failed > 0) process.exitCode = 1;
