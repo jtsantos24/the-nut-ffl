@@ -1,0 +1,369 @@
+/* ==========================================================================
+   THE NUT FFL — PLAYOFFS PAGE REDESIGN
+   Scoped to #nutPlayoffs and #nutPlayoffsDialog so the rest of the site is untouched.
+   ========================================================================== */
+#nutPlayoffs, #nutPlayoffsDialog { --bg:#0b0f17; --side:#090d14; --card:#131926; --deep:#0e1420; --chip:#1b2b45; --line:#293547; --ink:#f3f6fb; --slate:#c0cada; --muted:#b1bdce; --gold:#e8c978; }
+#nutPlayoffs{font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+#nutPlayoffs *, #nutPlayoffsDialog *{box-sizing:border-box}
+#nutPlayoffs button, #nutPlayoffs select, #nutPlayoffsDialog button{font:inherit;color:inherit}
+#nutPlayoffs button, #nutPlayoffsDialog button{cursor:pointer;background:none;border:0}
+#nutPlayoffs button:focus-visible, #nutPlayoffs select:focus-visible, #nutPlayoffs summary:focus-visible, #nutPlayoffs a:focus-visible, #nutPlayoffsDialog button:focus-visible{outline:3px solid #f6dc9b;outline-offset:3px}
+#nutPlayoffs img, #nutPlayoffsDialog img{display:block;max-width:100%}
+#nutPlayoffs h2, #nutPlayoffs h3, #nutPlayoffs h4, #nutPlayoffsDialog h2, #nutPlayoffsDialog h3, #nutPlayoffsDialog h4{font-family:Fraunces,Georgia,serif;letter-spacing:-.02em;line-height:1.15;font-weight:650;margin:0}
+#nutPlayoffs h2, #nutPlayoffs h3, #nutPlayoffs h4, #nutPlayoffsDialog h2, #nutPlayoffsDialog h3, #nutPlayoffsDialog h4{text-transform:none}
+#nutPlayoffs h2{font-size:25px}#nutPlayoffs h3{font-size:19px}#nutPlayoffs h4{font-size:16px}
+#nutPlayoffs a{color:#dce6f5;text-underline-offset:3px}
+#nutPlayoffs ol, #nutPlayoffs ul, #nutPlayoffsDialog ol{list-style:none;padding:0;margin:0}
+#nutPlayoffs p, #nutPlayoffsDialog p{margin:0}
+#nutPlayoffs select{min-height:44px;background:#101724;border:1px solid #71809a;border-radius:9px;padding:0 12px;color:var(--ink);cursor:pointer;font-weight:600;font-size:13px}
+#nutPlayoffs option{background:#131926}
+#nutPlayoffs .content{display:flex;flex-direction:column;gap:24px}
+#nutPlayoffs section{scroll-margin-top:16px;min-width:0}
+#nutPlayoffs .teamfilter label{font-size:13px;color:var(--slate)}
+#nutPlayoffsDialog{background:#141c2a;color:var(--ink);font-family:Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#ds-page-playoffs.np-on > .ds-subtabs{display:none}
+#ds-page-playoffs .np-legacy-bracket{display:none !important}
+#ds-page-playoffs .np-back{margin:0 0 14px}
+#ds-page-playoffs .np-back button{min-height:44px;padding:8px 14px;border:1px solid #71809a;background:#192536;border-radius:9px;color:#f3f6fb;font:650 13px Inter,system-ui,sans-serif;cursor:pointer}
+.np-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-bottom:14px}
+.np-toolbar label{font-size:13px;color:#c0cada}
+#nutPlayoffs .draftowner{display:block;font-size:12px;color:#b1bdce;margin-top:2px}
+#nutPlayoffs .via{color:#e8c978;font-weight:600}
+#nutPlayoffs .loading{padding:28px;text-align:center;color:#c0cada}
+#nutPlayoffs button,#nutPlayoffs select,#nutPlayoffs input{font:inherit;color:inherit}
+#nutPlayoffs button{cursor:pointer;background:none;border:0}
+#nutPlayoffs button:focus-visible,#nutPlayoffs select:focus-visible,#nutPlayoffs summary:focus-visible,#nutPlayoffs a:focus-visible{outline:3px solid #f6dc9b;outline-offset:3px}
+#nutPlayoffs img{display:block;max-width:100%}
+#nutPlayoffs h1,#nutPlayoffs h2,#nutPlayoffs h3,#nutPlayoffs h4{font-family:Fraunces,Georgia,serif;letter-spacing:-.02em;line-height:1.15;font-weight:650}
+#nutPlayoffs h2{font-size:25px}
+#nutPlayoffs h3{font-size:19px}
+#nutPlayoffs h4{font-size:16px}
+#nutPlayoffs svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#nutPlayoffs a{color:#dce6f5;text-underline-offset:3px}
+#nutPlayoffs ol,#nutPlayoffs ul{list-style:none;padding:0}
+#nutPlayoffs h1{font-size:32px}
+#nutPlayoffs .teamfilter label{font-size:13px;color:var(--slate)}
+#nutPlayoffs select{min-height:44px;background:#101724;border:1px solid #71809a;border-radius:9px;padding:0 12px;color:var(--ink);cursor:pointer;font-weight:600;font-size:13px}
+#nutPlayoffs option{background:#131926}
+#nutPlayoffs .content{display:flex;flex-direction:column;gap:24px}
+#nutPlayoffs section{scroll-margin-top:16px;min-width:0}
+#nutPlayoffs .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+#nutPlayoffs .eyebrow{font-size:12px;letter-spacing:.09em;text-transform:uppercase;font-weight:700;color:var(--gold)}
+#nutPlayoffs .hero{border:1px solid #3c4b64;border-radius:14px;padding:20px;background:linear-gradient(115deg,#1b2940,#131926 65%)}
+#nutPlayoffs .herotop{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr);gap:28px;align-items:center;margin-bottom:18px}
+#nutPlayoffs .herotop h2{font-size:31px;margin:5px 0 6px}
+#nutPlayoffs .herotop p{color:var(--slate);font-size:14px}
+#nutPlayoffs .timeline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#nutPlayoffs .timeline li{min-width:0}
+#nutPlayoffs .timeline button{width:100%;min-height:62px;border:1px solid #35445b;background:#0e1420;border-radius:10px;padding:9px 10px;display:flex;align-items:center;gap:9px;text-align:left}
+#nutPlayoffs .timeline li.current button{border-color:#bda568;background:#28271f}
+#nutPlayoffs .stepicon{display:grid;place-items:center;width:25px;height:25px;flex:none;border-radius:50%;background:#253147;color:var(--slate);font-weight:700;font-size:12px}
+#nutPlayoffs .timeline .complete .stepicon{background:#203b32;color:#a7e3c4}
+#nutPlayoffs .timeline .current .stepicon{background:var(--gold);color:#17150e}
+#nutPlayoffs .timeline b{font-size:13px;display:block;font-weight:650}
+#nutPlayoffs .timeline small{display:block;color:var(--slate);font-size:12px;margin-top:2px}
+#nutPlayoffs .features{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#nutPlayoffs .feature{background:#0e1420;border:1px solid #344158;border-radius:11px;padding:14px 16px 8px;display:flex;flex-direction:column}
+#nutPlayoffs .feature.winners{border-color:#8c794b;background:linear-gradient(120deg,#25261f,#111722 65%)}
+#nutPlayoffs .featurehead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--slate)}
+#nutPlayoffs .feature.winners .featurehead>span:first-child{color:var(--gold)}
+#nutPlayoffs .feature.losers .featurehead>span:first-child{color:#a9d2f5}
+#nutPlayoffs .status{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;line-height:1.2;letter-spacing:0;text-transform:none;white-space:nowrap;border-radius:5px;padding:3px 7px;background:#222c3d;color:#cbd5e3}
+#nutPlayoffs .status.final{color:#bce5d0;background:#193027}
+#nutPlayoffs .status.upcoming{color:#d0e3f7;background:#1d2d44}
+#nutPlayoffs .status.live{color:#ffe0a3;background:#49371b}
+#nutPlayoffs .status.live i{width:6px;height:6px;border-radius:50%;background:currentColor}
+#nutPlayoffs .av{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none;background:#253147}
+#nutPlayoffs .av.large{width:48px;height:48px}
+#nutPlayoffs .av.empty{display:inline-grid;place-items:center;color:var(--slate);font-size:13px;border:1px dashed #71809a;background:transparent}
+#nutPlayoffs .versus{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;flex:1;min-height:62px}
+#nutPlayoffs .vteam{display:flex;align-items:center;gap:11px;min-width:0}
+#nutPlayoffs .vteam>div{min-width:0}
+#nutPlayoffs .vteam h3{font-size:19px;margin:2px 0;overflow-wrap:anywhere}
+#nutPlayoffs .vseed,#nutPlayoffs .vmanager{display:block;color:var(--slate);font-size:12px}
+#nutPlayoffs .vs{color:var(--muted);font-size:12px}
+#nutPlayoffs .featurefoot{margin-top:12px;color:var(--slate);font-size:13px}
+#nutPlayoffs .featurefoot b{color:var(--ink)}
+#nutPlayoffs .featurelink{align-self:flex-start;min-height:44px;margin-top:4px;font-size:13px;font-weight:650;color:var(--ink);display:flex;align-items:center;gap:6px;padding:0 2px}
+#nutPlayoffs .featurelink:hover,#nutPlayoffs .btn:hover{text-decoration:underline}
+#nutPlayoffs .champion{display:flex;align-items:center;gap:12px;flex:1;min-height:62px}
+#nutPlayoffs .champcopy{flex:1;min-width:0}
+#nutPlayoffs .resultlabel{font-size:12px;color:var(--slate)}
+#nutPlayoffs .champcopy h3{font-size:23px;margin:2px 0}
+#nutPlayoffs .champcopy p{font-size:12px;color:var(--slate)}
+#nutPlayoffs .finalscore{text-align:right;display:flex;align-items:baseline;gap:8px}
+#nutPlayoffs .finalscore b{font-size:28px;color:var(--ink)}
+#nutPlayoffs .finalscore span{font-size:18px;color:var(--slate)}
+#nutPlayoffs .finalscore span:before{content:"– ";color:var(--muted)}
+#nutPlayoffs .pendinghero h3{margin-bottom:5px}
+#nutPlayoffs .pendinghero p,#nutPlayoffs .pendinglist{font-size:13px;color:var(--slate)}
+#nutPlayoffs .pendinglist{margin-top:8px;display:grid;gap:4px}
+#nutPlayoffs .brackettools{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+#nutPlayoffs .segment{display:flex;padding:4px;gap:4px;background:#0b0f17;border:1px solid #52617a;border-radius:11px}
+#nutPlayoffs .segment button{min-height:44px;min-width:44px;padding:8px 18px;border-radius:7px;color:var(--slate);font-size:14px;font-weight:650}
+#nutPlayoffs .segment button[aria-pressed=true]{background:#e8c978;color:#17150e}
+#nutPlayoffs .brackettoggle button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:210px;text-align:left;gap:2px}
+#nutPlayoffs .brackettoggle small{font-size:12px;font-weight:450;color:var(--slate)}
+#nutPlayoffs .brackettoggle button[aria-pressed=true] small{color:#302a19}
+#nutPlayoffs .bracketpanel.losers .brackettoggle button[aria-pressed=true]{background:#b4d8f6;color:#101c28}
+#nutPlayoffs .bracketpanel.losers .brackettoggle button[aria-pressed=true] small{color:#173047}
+#nutPlayoffs .teamfilter{display:flex;align-items:center;gap:10px}
+#nutPlayoffs .teamfilter select{width:230px}
+#nutPlayoffs .bracketintro{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:20px 0 18px}
+#nutPlayoffs .bracketintro p{color:var(--slate);margin-top:5px;font-size:13px}
+#nutPlayoffs .legend{display:flex;align-items:center;gap:7px;color:var(--slate);font-size:12px;white-space:nowrap}
+#nutPlayoffs .seednote{margin:-6px 0 16px;color:var(--slate);font-size:13px}
+#nutPlayoffs .roundheads,#nutPlayoffs .tree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:52px}
+#nutPlayoffs .roundhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:16px}
+#nutPlayoffs .roundhead h3{font:650 14px/1.3 Inter,sans-serif;letter-spacing:0}
+#nutPlayoffs .roundhead>span{font-size:12px;color:var(--slate)}
+#nutPlayoffs .tree{position:relative}
+#nutPlayoffs .connectors{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#nutPlayoffs .col{min-width:0;display:flex;flex-direction:column;position:relative;z-index:1}
+#nutPlayoffs .firstcol,#nutPlayoffs .semicol{justify-content:space-between;gap:28px}
+#nutPlayoffs .feedgroup{display:flex;flex:1;flex-direction:column;justify-content:center;gap:10px}
+#nutPlayoffs .semigroup{display:flex;align-items:center;flex:1}
+#nutPlayoffs .finalcol{justify-content:center;gap:16px;padding:12px 0}
+#nutPlayoffs .match{display:block;width:100%;text-align:left;background:#0e1420;border:1px solid #354258;border-radius:10px;overflow:hidden;transition:border-color .15s}
+#nutPlayoffs .match:hover,#nutPlayoffs .bye:hover{border-color:#a6b5cc}
+#nutPlayoffs .match.mainfinal.winners{border-color:#c3a95f;background:linear-gradient(160deg,#24251e,#0e1420 55%)}
+#nutPlayoffs .match.mainfinal.losers{border-color:#789fbf;background:linear-gradient(160deg,#16283a,#0e1420 55%)}
+#nutPlayoffs .match.islive{border-color:#d7ae61}
+#nutPlayoffs .match.highlighted,#nutPlayoffs .bye.highlighted{border-color:#e8c978;box-shadow:0 0 0 1px #e8c978}
+#nutPlayoffs .matchtop{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 11px;border-bottom:1px solid #293547;color:var(--slate);font-size:12px;font-weight:650}
+#nutPlayoffs .matchtop>span:first-child{letter-spacing:.02em}
+#nutPlayoffs .teamrow{display:flex;align-items:center;gap:8px;padding:10px 11px;min-height:61px}
+#nutPlayoffs .teamrow+.teamrow{border-top:1px solid #222d3e}
+#nutPlayoffs .seed{display:inline-grid;place-items:center;width:22px;height:23px;flex:none;border-radius:5px;background:#222d3e;color:#d9e1ed;font-size:12px;font-weight:700}
+#nutPlayoffs .who{display:block;flex:1;min-width:0}
+#nutPlayoffs .name{display:block;font-size:13.5px;font-weight:550;color:#e0e6ef;line-height:1.3;overflow-wrap:break-word}
+#nutPlayoffs .path{display:block;font-size:12px;color:#b4c0d1;line-height:1.35;margin-top:3px;overflow-wrap:break-word}
+#nutPlayoffs .teamrow.win{background:#172131}
+#nutPlayoffs .teamrow.win .name{font-weight:750;color:#fff}
+#nutPlayoffs .teamrow.win .score{color:var(--gold)}
+#nutPlayoffs .losers .teamrow.win .score,#nutPlayoffs .match.losers .teamrow.win .score{color:#b4d8f6}
+#nutPlayoffs .teamrow.loss .name,#nutPlayoffs .teamrow.loss .score{color:#c0cada}
+#nutPlayoffs .teamrow.mine{box-shadow:inset 3px 0 0 #e8c978}
+#nutPlayoffs .score{display:block;min-width:52px;text-align:right;font-size:17px;font-weight:700;letter-spacing:-.02em;color:#dce3ed}
+#nutPlayoffs .mark{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#2c3c50;color:#fff;font-size:11px;font-weight:800;flex:none}
+#nutPlayoffs .lead{font-size:11px;font-weight:700;color:#ffe0a3}
+#nutPlayoffs .matchfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-top:1px solid #293547;font-size:12px;line-height:1.4;color:#c0cada}
+#nutPlayoffs .matchfoot b{font-weight:650;color:#e6ecf5}
+#nutPlayoffs .more{font-size:18px;line-height:1;color:#c0cada;flex:none}
+#nutPlayoffs .bye{width:100%;display:flex;align-items:center;gap:8px;text-align:left;padding:9px 11px;border:1px dashed #71809a;border-radius:10px;background:#101621;min-height:58px}
+#nutPlayoffs .byetag{font-size:12px;font-weight:600;color:var(--slate);white-space:nowrap}
+#nutPlayoffs .stakecard{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--line);border-radius:10px;background:#101621}
+#nutPlayoffs .stakenum{width:48px;height:62px;display:grid;place-items:center;flex:none}
+#nutPlayoffs .stakenum img{width:43px;height:62px;object-fit:contain}
+#nutPlayoffs .stakenum.pick{font:700 28px Fraunces,serif;color:#b4d8f6;background:#17283a;border-radius:9px}
+#nutPlayoffs .stakecard b{display:block;font-size:14px;margin-bottom:4px}
+#nutPlayoffs .stakecard p{font-size:12.5px;color:var(--slate);line-height:1.45}
+#nutPlayoffs .placements{margin-top:26px;padding-top:20px;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px}
+#nutPlayoffs .placementhead h3{font-size:20px}
+#nutPlayoffs .placementhead p{color:var(--slate);font-size:13px;margin-top:6px;max-width:270px;line-height:1.5}
+#nutPlayoffs .placementgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+#nutPlayoffs .placeweek{font-size:12px;color:var(--slate);margin-bottom:8px;font-weight:600}
+#nutPlayoffs .teamstrip{display:flex;align-items:center;gap:10px;background:#101724;border:1px solid #52617a;border-left:3px solid var(--gold);padding:8px 12px;border-radius:9px;margin-bottom:16px}
+#nutPlayoffs .teamstrip>div{flex:1;min-width:0}
+#nutPlayoffs .teamstrip b,#nutPlayoffs .teamstrip span{display:block}
+#nutPlayoffs .teamstrip div span{font-size:12px;color:var(--slate)}
+#nutPlayoffs .sectionhead{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}
+#nutPlayoffs .sectionhead p{color:var(--slate);font-size:13px;margin-top:5px;line-height:1.5}
+#nutPlayoffs .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:8px 14px;border:1px solid #71809a;background:#192536;border-radius:9px;color:var(--ink);font-size:13px;font-weight:650;text-decoration:none;white-space:nowrap}
+#nutPlayoffs .draftgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+#nutPlayoffs .draftgroup{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0e1420}
+#nutPlayoffs .drafthead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:#192231}
+#nutPlayoffs .drafthead h3{font-size:17px}
+#nutPlayoffs .drafthead>span{font-size:12px;color:var(--slate)}
+#nutPlayoffs .draftgroup li{display:flex;align-items:center;gap:10px;padding:10px 14px;min-height:57px;border-top:1px solid var(--line)}
+#nutPlayoffs .draftgroup li.mine{background:#27291f;box-shadow:inset 3px 0 0 var(--gold)}
+#nutPlayoffs .draftnum{width:30px;flex:none;font-weight:750;font-size:14px}
+#nutPlayoffs .draftgroup:first-child li:first-child .draftnum{color:#b4d8f6}
+#nutPlayoffs .draftgroup:last-child li:last-child .draftnum{color:var(--gold)}
+#nutPlayoffs .draftteam{flex:1;min-width:0}
+#nutPlayoffs .draftteam b{display:block;font-size:13px;font-weight:650}
+#nutPlayoffs .draftteam small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+#nutPlayoffs .draftteam .pendingname{font-weight:500}
+#nutPlayoffs .draftstatus{font-size:12px;color:#bce5d0;white-space:nowrap;font-weight:600}
+#nutPlayoffs .draftstatus.pending{color:#c4d2e5}
+#nutPlayoffs .historygrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+#nutPlayoffs .historycard{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+#nutPlayoffs .historycard.active{border-color:#8e805c}
+#nutPlayoffs .historytop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:16px}
+#nutPlayoffs .year{font:700 27px/1 Fraunces,serif;color:var(--gold)}
+#nutPlayoffs .historychamp{display:flex;align-items:center;gap:10px;min-height:83px;padding-bottom:14px}
+#nutPlayoffs .historychamp>div{min-width:0}
+#nutPlayoffs .historychamp h3{font-size:18px;margin:3px 0;overflow-wrap:break-word}
+#nutPlayoffs .historychamp small,#nutPlayoffs .historyloser small,#nutPlayoffs .historyfinal>span{display:block;color:var(--muted);font-size:12px;margin-bottom:3px}
+#nutPlayoffs .historychamp div>span{font-size:12px;color:var(--slate)}
+#nutPlayoffs .smalltrophy{width:40px;height:58px;object-fit:contain;flex:none}
+#nutPlayoffs .historyfinal,#nutPlayoffs .historyloser{padding:12px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.4}
+#nutPlayoffs .historyfinal{flex:1}
+#nutPlayoffs .historyfinal b,#nutPlayoffs .historyloser b{display:block;font-weight:600}
+#nutPlayoffs .historyfinal .historyscore{margin:6px 0 0}
+#nutPlayoffs .historycard>.btn{width:100%;margin-top:4px}
+#nutPlayoffs .throne{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:14px;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+#nutPlayoffs .throne h3{font-size:17px}
+#nutPlayoffs .throne p{font-size:13px;color:var(--slate);margin-top:3px}
+#nutPlayoffs .mobilebracket{display:none}
+#nutPlayoffs footer{margin-top:20px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;line-height:1.6}
+#nutPlayoffs .examplebanner{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;margin-bottom:16px;border:1px solid #d7ae61;background:#342b18;border-radius:11px;color:#fff0cc}
+#nutPlayoffs .examplebanner p{font-size:13px;margin-top:4px;line-height:1.5}
+#nutPlayoffsDialog{background:#141c2a;color:var(--ink);border:1px solid #71809a;border-radius:16px;padding:22px;width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 28px);box-shadow:0 24px 80px #0009;overflow:auto}
+#nutPlayoffsDialog::backdrop{background:#03060ccc}
+#nutPlayoffs .dialoghead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
+#nutPlayoffs .dialoghead h2{margin-top:5px}
+#nutPlayoffs .close{width:44px;height:44px;flex:none;border:1px solid #71809a;border-radius:9px;font-size:22px}
+#nutPlayoffs .detailscore{border:1px solid var(--line);border-radius:10px;background:#0e1420}
+#nutPlayoffs .detailteam{display:flex;align-items:center;gap:10px;padding:10px 12px}
+#nutPlayoffs .detailteam+div{border-top:1px solid var(--line)}
+#nutPlayoffs .detailteam>div{flex:1;min-width:0}
+#nutPlayoffs .detailteam b{display:block}
+#nutPlayoffs .detailteam small{color:var(--slate);font-size:12px}
+#nutPlayoffs .detailteam strong{font-size:21px}
+#nutPlayoffs .rulestext p{margin:9px 0;color:var(--slate);font-size:13px;line-height:1.5}
+#nutPlayoffs .rulestext{margin:14px 0 20px}
+#nutPlayoffs .dialogexample{padding:10px;background:#342b18;color:#fff0cc;margin-bottom:12px;border-radius:8px}
+#nutPlayoffs .pathsTitle{font-size:18px;margin-bottom:12px}
+#nutPlayoffs .dialogpaths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#nutPlayoffs .pathblock{border:1px solid var(--line);border-radius:10px;padding:12px;background:#0e1420}
+#nutPlayoffs .pathperson{display:flex;align-items:center;gap:9px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+#nutPlayoffs .pathperson small{color:var(--slate);font-size:12px;display:block;margin-top:3px}
+#nutPlayoffs .pathitems li{display:grid;grid-template-columns:54px minmax(0,1fr);gap:8px;padding:10px 0;font-size:13px;border-bottom:1px solid #222d3e}
+#nutPlayoffs .pathitems li:last-child{border:0;padding-bottom:0}
+#nutPlayoffs .pw{color:var(--slate);font-size:12px}
+#nutPlayoffs .pathitems b{font-weight:600}
+#nutPlayoffs .pathitems small{display:block;color:var(--slate);font-size:12px;margin-top:3px}
+@media(max-width:1250px) and (min-width:901px){
+ #nutPlayoffs .timeline .long{display:none}
+ #nutPlayoffs .roundheads,#nutPlayoffs .tree{column-gap:32px}
+}
+@media(max-width:900px){
+ #nutPlayoffs .timeline .long{display:none}
+ #nutPlayoffs .date{display:none}
+ #nutPlayoffs .desktopbracket{display:none}
+ #nutPlayoffs .mobilebracket{display:block}
+ #nutPlayoffs .herotop{grid-template-columns:1fr;gap:14px}
+}
+@media(max-width:650px){
+ #nutPlayoffs h1{font-size:28px}
+ #nutPlayoffs .content{gap:18px}
+ #nutPlayoffs .panel{padding:12px}
+ #nutPlayoffs h2{font-size:23px}
+ #nutPlayoffs .hero{padding:12px}
+ #nutPlayoffs .herotop{gap:12px;margin-bottom:12px}
+ #nutPlayoffs .herotop h2{font-size:27px;margin:4px 0}
+ #nutPlayoffs .herotop p{font-size:13px}
+ #nutPlayoffs .timeline{gap:6px}
+ #nutPlayoffs .timeline button{padding:7px 6px;gap:5px;min-height:52px}
+ #nutPlayoffs .stepicon{width:20px;height:20px;font-size:11px}
+ #nutPlayoffs .timeline b{font-size:12px}
+ #nutPlayoffs .timeline small{font-size:11.5px}
+ #nutPlayoffs .features{gap:10px}
+ #nutPlayoffs .feature{padding:11px 11px 0}
+ #nutPlayoffs .featurehead{margin-bottom:9px}
+ #nutPlayoffs .versus{grid-template-columns:1fr;gap:8px;min-height:0}
+ #nutPlayoffs .vs{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ #nutPlayoffs .vteam{gap:9px}
+ #nutPlayoffs .vteam .av.large{width:32px;height:32px}
+ #nutPlayoffs .vteam>div{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1;flex-wrap:wrap}
+ #nutPlayoffs .vteam h3{font-size:16px;order:-1;margin:0}
+ #nutPlayoffs .vseed,#nutPlayoffs .vmanager{font-size:12px}
+ #nutPlayoffs .vmanager{display:none}
+ #nutPlayoffs .featurefoot{font-size:12.5px;margin-top:10px;padding-top:9px;border-top:1px solid #303b4d}
+ #nutPlayoffs .champion{gap:10px}
+ #nutPlayoffs .champcopy h3{font-size:20px}
+ #nutPlayoffs .finalscore{gap:4px}
+ #nutPlayoffs .finalscore b{font-size:21px}
+ #nutPlayoffs .finalscore span{font-size:14px}
+ #nutPlayoffs .brackettools{flex-direction:column;align-items:stretch;gap:10px;padding-bottom:12px}
+ #nutPlayoffs .brackettoggle{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #nutPlayoffs .brackettoggle button{min-width:0;padding:8px 7px;align-items:center;text-align:center;font-size:13px}
+ #nutPlayoffs .brackettoggle small{font-size:11.5px}
+ #nutPlayoffs .teamfilter label{flex:none}
+ #nutPlayoffs .teamfilter select{flex:1;width:100%;min-width:0;font-size:16px}
+ #nutPlayoffs .bracketintro{margin:16px 0 14px;display:block}
+ #nutPlayoffs .legend{margin-top:8px}
+ #nutPlayoffs .roundtoggle{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-bottom:14px}
+ #nutPlayoffs .roundtoggle button{padding:6px 2px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+ #nutPlayoffs .roundtoggle b{font-size:12.5px}
+ #nutPlayoffs .roundtoggle span{font-size:11.5px;font-weight:500}
+ #nutPlayoffs .mround{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+ #nutPlayoffs .mround:last-of-type{margin-bottom:0}
+ #nutPlayoffs .mround .roundhead{margin-bottom:0}
+ #nutPlayoffs .name{font-size:14px}
+ #nutPlayoffs .teamrow{padding:11px 10px}
+ #nutPlayoffs .bye{padding:10px}
+ #nutPlayoffs .sectionhead{align-items:flex-start;flex-direction:column;gap:10px;margin-bottom:12px}
+ #nutPlayoffs .sectionhead>.btn{width:100%}
+ #nutPlayoffs .draftgrid{grid-template-columns:1fr;gap:12px}
+ #nutPlayoffs .draftgroup li{padding:10px 8px;gap:8px}
+ #nutPlayoffs .draftnum{width:25px}
+ #nutPlayoffs .historygrid{grid-template-columns:1fr}
+ #nutPlayoffs .historycard{padding:14px}
+ #nutPlayoffs .throne{align-items:flex-start;flex-direction:column}
+ #nutPlayoffs .throne .btn{width:100%}
+ #nutPlayoffs .examplebanner{flex-direction:column;align-items:stretch;gap:10px}
+ #nutPlayoffs .examplebanner .btn{white-space:normal}
+ #nutPlayoffsDialog{padding:14px}
+ #nutPlayoffs .dialogpaths{grid-template-columns:1fr}
+ #nutPlayoffs footer{flex-direction:column}
+ #nutPlayoffs footer a{min-height:44px;display:flex;align-items:center}
+}
+#nutPlayoffs .vteam .av.large{width:42px;height:42px}
+#nutPlayoffs .vteam h3{font-size:18px;line-height:1.2}
+#nutPlayoffs .vmanager{display:none}
+#nutPlayoffs .vseed{margin-top:4px}
+#nutPlayoffs .picklabel{display:block;margin-bottom:1px}
+#nutPlayoffs footer a{display:inline-flex;align-items:center;min-height:44px}
+#nutPlayoffs .jumplinks{display:none;gap:8px;margin:-2px 0 12px}
+#nutPlayoffs .jumplinks a{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid #52617a;border-radius:9px;text-decoration:none;font-size:12.5px;font-weight:600;color:#dce6f5;padding:4px 6px;background:#131926}
+#nutPlayoffs .matchfoot>span:first-child{min-width:0}
+@media(max-width:650px){
+ #nutPlayoffs .jumplinks{display:flex}
+ #nutPlayoffs .features{grid-template-columns:minmax(0,1fr);gap:10px}
+ #nutPlayoffs .feature{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;padding:8px 11px 11px}
+ #nutPlayoffs .featurehead{margin:0;min-height:44px;grid-column:1;grid-row:1;justify-content:flex-start;gap:7px;font-size:11.5px;flex-wrap:wrap}
+ #nutPlayoffs .featurelink{grid-column:2;grid-row:1;margin:0;justify-self:end;font-size:12px;white-space:nowrap}
+ #nutPlayoffs .feature>.versus,#nutPlayoffs .feature>.champion,#nutPlayoffs .feature>.pendinghero{grid-column:1/-1}
+ #nutPlayoffs .featurefoot,#nutPlayoffs .pendinglist{grid-column:1/-1}
+ #nutPlayoffs .versus{gap:7px}
+ #nutPlayoffs .vteam .av.large{width:30px;height:30px}
+ #nutPlayoffs .vteam h3{font-size:15px}
+ #nutPlayoffs .vseed{margin-top:0}
+ #nutPlayoffs .featurefoot{margin-top:8px;padding-top:8px;font-size:12px}
+ #nutPlayoffs .timeline button{flex-direction:column;justify-content:center;text-align:center;gap:2px;padding:6px 3px;min-height:48px}
+ #nutPlayoffs .timeline .stepicon{display:none}
+ #nutPlayoffs .timeline .current button{background:#302d20}
+ #nutPlayoffs .historygrid{gap:10px}
+ #nutPlayoffs .historycard{padding:12px}
+ #nutPlayoffs .historytop{margin-bottom:10px}
+ #nutPlayoffs .year{font-size:23px}
+ #nutPlayoffs .historychamp{min-height:0;padding-bottom:10px}
+ #nutPlayoffs .historychamp .av.large{width:38px;height:38px}
+ #nutPlayoffs .smalltrophy{width:29px;height:40px}
+ #nutPlayoffs .historyfinal,#nutPlayoffs .historyloser{padding:8px 0}
+}
+#nutPlayoffs .mob-copy{display:none}
+@media(max-width:650px){
+ #nutPlayoffs .mob-copy{display:inline}
+ #nutPlayoffs .desk-copy{display:none}
+}
+@media(min-width:651px){
+ #nutPlayoffs .versus{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+ #nutPlayoffs .versus .vs{display:none}
+ #nutPlayoffs .vteam{gap:8px}
+ #nutPlayoffs .herotop{grid-template-columns:minmax(280px,.65fr) minmax(0,1.5fr)}
+ #nutPlayoffs .herotop p{max-width:48ch}
+}
+@media(max-width:650px){
+ #nutPlayoffs .featurehead{flex-wrap:nowrap;gap:6px;letter-spacing:.02em}
+ #nutPlayoffs .featurehead>span:first-child{white-space:nowrap}
+ #nutPlayoffs .featurelink{gap:4px}
+}
+@media(max-width:360px){
+ #nutPlayoffs .feature{grid-template-columns:minmax(0,1fr)}
+ #nutPlayoffs .featurehead{grid-column:1;grid-row:1;flex-wrap:wrap}
+ #nutPlayoffs .featurelink{grid-column:1;grid-row:auto;justify-self:start;min-height:44px}
+ #nutPlayoffs .draftnum{width:30px}
+}
