@@ -561,15 +561,6 @@
     background:var(--gold-soft); border:1px solid rgba(242,181,66,0.3); border-radius:var(--radius-sm);
     padding:11px 15px; font-size:13px; color:var(--chalk); margin-bottom:18px;
   }
-  .playoff-cutoff-row td{padding:0; border-bottom:none;}
-  .playoff-cutoff-line{
-    display:flex; align-items:center; gap:10px; padding:7px 10px; margin:4px 0;
-    border-top:2px dashed var(--gold); border-bottom:2px dashed var(--gold);
-    background:var(--gold-soft); border-radius:5px;
-  }
-  .playoff-cutoff-line span{
-    font-size:10px; letter-spacing:1.2px; text-transform:uppercase; color:var(--gold-bright); font-weight:700;
-  }
 
   /* ---------- RIVALRY ---------- */
   .rivalry-grid{display:grid; grid-template-columns:1fr; gap:14px;}
@@ -1915,13 +1906,6 @@
     .recap-score{display:none;}
   }
 
-  /* ---------- SORTABLE STANDINGS ---------- */
-  th.sortable{cursor:pointer; user-select:none;}
-  th.sortable:hover{color:var(--chalk);}
-  th.sortable .arrow{margin-left:3px; opacity:0.45;}
-  th.sortable.sorted{color:var(--gold);}
-  th.sortable.sorted .arrow{opacity:1; color:var(--gold);}
-
   /* ---------- EDITABLE RECORDS ---------- */
   .record-card{position:relative;}
   .record-card .rvalue-input{
@@ -2224,11 +2208,9 @@
       <div class="ds-subtabs">
         <button type="button" class="ds-subtab active" data-sub="standings-main">2026 Standings &amp; Metrics</button>
         <button type="button" class="ds-subtab" data-sub="standings-power">Power Rankings &amp; Lines</button>
-        <button type="button" class="ds-subtab" data-sub="standings-alltime">Full Table &amp; All-Time</button>
       </div>
       <div class="ds-subpanel" data-sub="standings-main" style="display:block"><div id="dsStandingsMetrics"></div></div>
       <div class="ds-subpanel" data-sub="standings-power" style="display:none"><div id="slot-standings-power"></div></div>
-      <div class="ds-subpanel" data-sub="standings-alltime" style="display:none"><div id="slot-standings-legacy"></div></div>
     </section>
 
     <!-- PAGE 4: PLAYOFFS -->
@@ -2544,41 +2526,6 @@
           Power Score is a league-calculated metric from live Sleeper data, weighted as Production 30%, Roster Strength 25%, Dynasty Value 20%, Draft Capital 10%, Recent Form 10%, and Record 5%. PRE is a preseason estimate from roster strength, dynasty value, and draft capital. Every week after that is cumulative standings position (record, then points as tiebreaker), including postseason games. Select a team to see its Power Score breakdown and highlight its line. Roster Strength and Dynasty Value are estimated from Sleeper's player database (search rank and age); Draft Capital reflects owned future rookie picks. Trend blends recent scoring momentum, roster youth, and draft capital into Rising/Steady/Falling. These are heuristics, not an official Sleeper metric.
         </p>
       </details>
-    </div>
-  </div>
-
-  <div class="section" id="section-standings">
-    <div class="panel">
-      <h2 class="panel-title">Standings</h2>
-      <div class="status-banner" id="standingsStatus">Loading live standings from Sleeper&hellip;</div>
-      <div class="power-table-scroll"><table class="standings">
-        <thead>
-          <tr>
-            <th></th>
-            <th class="sortable" data-field="team">Team</th>
-            <th class="sortable" data-field="wins">W</th>
-            <th class="sortable" data-field="losses">L</th>
-            <th class="sortable" data-field="ties">T</th>
-            <th class="sortable" data-field="fpts">PF</th>
-            <th class="sortable" data-field="ptsAgainst">PA</th>
-            <th class="sortable" data-field="playoffPct">Playoff %</th>
-          </tr>
-        </thead>
-        <tbody id="standingsBody"></tbody>
-      </table></div>
-      <p class="const-note" style="margin-top:10px;">Playoff % is a live 1,500-run simulation of the remaining schedule using each team's season-average scoring as a strength estimate &mdash; a heuristic, not a guarantee.</p>
-
-      <div class="bracket-section">
-        <h3 class="bracket-heading">🏆 Championship Bracket</h3>
-        <p class="bracket-sub">Top 6 seeds, single elimination &mdash; the winner is crowned league champion.</p>
-        <div class="bracket-scroll" id="champBracketScroll"><div class="bracket-empty">Loading bracket&hellip;</div></div>
-      </div>
-
-      <div class="bracket-section">
-        <h3 class="bracket-heading toilet">🚽 Toilet Bowl Bracket</h3>
-        <p class="bracket-sub">Bottom 6 seeds &mdash; the "winner" here finishes dead last and sets next year's draft order.</p>
-        <div class="bracket-scroll" id="toiletBracketScroll"><div class="bracket-empty">Loading bracket&hellip;</div></div>
-      </div>
     </div>
   </div>
 
@@ -4578,75 +4525,7 @@ function findRival(ownerId){
   return null;
 }
 
-let standingsSort = {field:"wins", dir:"desc"};
-let standingsUsedLive = false;
-
 let PLAYOFF_ODDS = null; // rosterId -> percentage, filled in once simulated
-
-function renderStandings(usedLive){
-  if(typeof usedLive === "boolean") standingsUsedLive = usedLive;
-  const statusEl = document.getElementById("standingsStatus");
-  statusEl.textContent = standingsUsedLive
-    ? "Live from Sleeper. All teams sit at 0-0 until Week 1 finishes scoring."
-    : "Showing the latest saved snapshot (live Sleeper fetch was blocked by the browser). All teams sit at 0-0 until Week 1 finishes scoring.";
-
-  const withOdds = TEAMS.map(function(t){
-    const copy = Object.assign({}, t);
-    copy.playoffPct = (PLAYOFF_ODDS && PLAYOFF_ODDS[t.rosterId] !== undefined) ? PLAYOFF_ODDS[t.rosterId] : -1;
-    return copy;
-  });
-
-  const field = standingsSort.field;
-  const dir = standingsSort.dir === "asc" ? 1 : -1;
-  const sorted = withOdds.sort(function(a,b){
-    let cmp;
-    if(field === "team"){
-      cmp = a.team.localeCompare(b.team);
-    } else {
-      cmp = a[field] - b[field];
-    }
-    if(cmp !== 0) return cmp * dir;
-    return (b.wins - a.wins) || (b.fpts - a.fpts) || a.team.localeCompare(b.team);
-  });
-
-  document.querySelectorAll("th.sortable").forEach(function(th){
-    th.classList.toggle("sorted", th.dataset.field === field);
-  });
-
-  const body = document.getElementById("standingsBody");
-  body.innerHTML = sorted.map(function(t,i){
-    const row = '<tr>' +
-      '<td><span class="rank-num">' + (i+1) + '</span></td>' +
-      '<td><div class="team-cell">' +
-        '<img class="team-avatar" src="' + t.avatar + '" alt="" onerror="this.style.visibility=\'hidden\'"/>' +
-        '<div><div class="team-cell-name">' + t.team + '</div><div class="team-cell-mgr">' + t.manager + '</div></div>' +
-      '</div></td>' +
-      '<td>' + t.wins + '</td>' +
-      '<td>' + t.losses + '</td>' +
-      '<td>' + t.ties + '</td>' +
-      '<td>' + t.fpts.toFixed(1) + '</td>' +
-      '<td>' + (t.ptsAgainst||0).toFixed(1) + '</td>' +
-      '<td>' + (t.playoffPct >= 0 ? t.playoffPct.toFixed(0) + '%' : '\u2013') + '</td>' +
-    '</tr>';
-    // Playoff cutoff line: only meaningful when looking at overall standings order (i.e. sorted by wins desc)
-    const showCutoff = (i === 5) && field === "wins" && dir === -1;
-    const cutoffRow = showCutoff ? '<tr class="playoff-cutoff-row"><td colspan="8"><div class="playoff-cutoff-line"><span>Playoff cutoff (top 6)</span></div></td></tr>' : "";
-    return row + cutoffRow;
-  }).join("");
-}
-
-document.querySelectorAll("th.sortable").forEach(function(th){
-  th.innerHTML = th.textContent + ' <span class="arrow">&#9660;</span>';
-  th.addEventListener("click", function(){
-    const field = th.dataset.field;
-    if(standingsSort.field === field){
-      standingsSort.dir = standingsSort.dir === "asc" ? "desc" : "asc";
-    } else {
-      standingsSort = {field: field, dir: field === "team" ? "asc" : "desc"};
-    }
-    renderStandings();
-  });
-});
 
 let RIVALRY_HISTORY = null; // filled in once fetched
 
@@ -6498,129 +6377,6 @@ function loadCurrentSeasonChampionStatus(){
   }).catch(function(){ /* keep standings-based projection */ });
 }
 
-// ---------- PLAYOFF BRACKETS (Standings tab) ----------
-let PLAYOFF_BRACKET_DATA = null;
-
-function weekScoreMap(week){
-  return fetchMatchupPairs(week).then(function(pairs){
-    const map = {};
-    pairs.forEach(function(p){
-      if(typeof p.aPoints === "number") map[p.a] = p.aPoints;
-      if(typeof p.bPoints === "number") map[p.b] = p.bPoints;
-    });
-    return map;
-  }).catch(function(){ return {}; });
-}
-
-function bracketTeam(rosterId){
-  return TEAMS.find(function(t){ return t.rosterId === rosterId; }) || null;
-}
-
-function bracketSlotHTML(rosterId, points, isWinner){
-  if(rosterId === null || rosterId === undefined){
-    return '<div class="bracket-slot is-tbd"><img src="" alt=""/><span class="bracket-slot-name">TBD</span></div>';
-  }
-  const t = bracketTeam(rosterId) || {team: "Team " + rosterId, avatar: ""};
-  const scoreHTML = (typeof points === "number") ? '<span class="bracket-slot-score">' + points.toFixed(1) + '</span>' : '';
-  return '<div class="bracket-slot' + (isWinner ? ' is-winner' : '') + '">' +
-      '<img src="' + t.avatar + '" alt="" onerror="this.style.visibility=\'hidden\'"/>' +
-      '<span class="bracket-slot-name">' + t.team + '</span>' +
-      scoreHTML +
-    '</div>';
-}
-
-function bracketRoundLabel(r, maxRound){
-  const dist = maxRound - r;
-  if(dist === 0) return "Final";
-  if(dist === 1) return "Semifinals";
-  if(dist === 2) return "Quarterfinals";
-  return "Round " + r;
-}
-
-function renderBracketGroup(matches, opts){
-  if(!Array.isArray(matches) || matches.length === 0){
-    return '<div class="bracket-empty">' + opts.emptyText + '</div>';
-  }
-  const maxRound = matches.reduce(function(m, x){ return Math.max(m, x.r || 1); }, 1);
-  const byRound = {};
-  matches.forEach(function(m){
-    const r = m.r || 1;
-    if(!byRound[r]) byRound[r] = [];
-    byRound[r].push(m);
-  });
-  const roundNums = Object.keys(byRound).map(Number).sort(function(a, b){ return a - b; });
-  const roundsHTML = roundNums.map(function(r){
-    const week = opts.playoffStart + (r - 1);
-    const scoreMap = opts.scoresByWeek[week] || {};
-    const matchesHTML = byRound[r].map(function(m){
-      const decided = m.w !== undefined && m.w !== null;
-      const aWin = decided && m.w === m.t1;
-      const bWin = decided && m.w === m.t2;
-      let badge = "";
-      if(m.p === 1) badge = '<span class="bracket-match-badge' + (opts.isToilet ? ' toilet' : '') + '">' + (opts.isToilet ? '🚽 Toilet Bowl' : '🏆 Championship') + '</span>';
-      else if(m.p === 3) badge = '<span class="bracket-match-badge' + (opts.isToilet ? ' toilet' : '') + '">' + (opts.isToilet ? '9th Place' : '3rd Place') + '</span>';
-      else if(m.p === 5) badge = '<span class="bracket-match-badge' + (opts.isToilet ? ' toilet' : '') + '">' + (opts.isToilet ? '11th Place' : '5th Place') + '</span>';
-      const cls = "bracket-match" + (m.p === 1 ? (opts.isToilet ? " is-toilet-final" : " is-final") : "");
-      return '<div class="' + cls + '">' + badge +
-          bracketSlotHTML(m.t1, scoreMap[m.t1], aWin) +
-          bracketSlotHTML(m.t2, scoreMap[m.t2], bWin) +
-        '</div>';
-    }).join("");
-    return '<div class="bracket-round"><div class="bracket-round-label">' + bracketRoundLabel(r, maxRound) + '</div>' + matchesHTML + '</div>';
-  }).join("");
-  return '<div class="bracket-rounds">' + roundsHTML + '</div>';
-}
-
-function renderPlayoffBrackets(){
-  if(!PLAYOFF_BRACKET_DATA) return;
-  const d = PLAYOFF_BRACKET_DATA;
-  const champEl = document.getElementById("champBracketScroll");
-  const toiletEl = document.getElementById("toiletBracketScroll");
-  if(champEl){
-    champEl.innerHTML = renderBracketGroup(d.winners, {
-      playoffStart: d.playoffStart, scoresByWeek: d.scoresByWeek, isToilet: false,
-      emptyText: "The Championship bracket will appear here once seeding is set (Week " + d.playoffStart + ")."
-    });
-  }
-  if(toiletEl){
-    toiletEl.innerHTML = renderBracketGroup(d.losers, {
-      playoffStart: d.playoffStart, scoresByWeek: d.scoresByWeek, isToilet: true,
-      emptyText: "The Toilet Bowl bracket will appear here once seeding is set (Week " + d.playoffStart + ")."
-    });
-  }
-}
-
-function loadPlayoffBrackets(){
-  Promise.all([
-    fetchJSON("https://api.sleeper.app/v1/league/" + LEAGUE_ID),
-    fetchJSON("https://api.sleeper.app/v1/league/" + LEAGUE_ID + "/winners_bracket").catch(function(){ return []; }),
-    fetchJSON("https://api.sleeper.app/v1/league/" + LEAGUE_ID + "/losers_bracket").catch(function(){ return []; })
-  ]).then(function(res){
-    const league = res[0] || {}, winners = res[1] || [], losers = res[2] || [];
-    const playoffStart = (league.settings && league.settings.playoff_week_start) || 15;
-    const rounds = [];
-    winners.concat(losers).forEach(function(m){
-      const r = m.r || 1;
-      if(rounds.indexOf(r) === -1) rounds.push(r);
-    });
-    const weeks = rounds.map(function(r){ return playoffStart + (r - 1); });
-    const uniqueWeeks = weeks.filter(function(w, i){ return weeks.indexOf(w) === i; });
-    return Promise.all(uniqueWeeks.map(function(w){
-      return weekScoreMap(w).then(function(map){ return {week: w, map: map}; });
-    })).then(function(weekMaps){
-      const scoresByWeek = {};
-      weekMaps.forEach(function(wm){ scoresByWeek[wm.week] = wm.map; });
-      PLAYOFF_BRACKET_DATA = {winners: winners, losers: losers, playoffStart: playoffStart, scoresByWeek: scoresByWeek};
-      renderPlayoffBrackets();
-    });
-  }).catch(function(){
-    const champEl = document.getElementById("champBracketScroll");
-    const toiletEl = document.getElementById("toiletBracketScroll");
-    if(champEl) champEl.innerHTML = '<div class="bracket-empty">Bracket unavailable right now (live fetch was blocked by the browser).</div>';
-    if(toiletEl) toiletEl.innerHTML = '<div class="bracket-empty">Bracket unavailable right now (live fetch was blocked by the browser).</div>';
-  });
-}
-
 function showTeamDetail(teamName){
   const t = TEAMS.find(function(x){ return x.team === teamName; });
   if(!t) return;
@@ -7206,14 +6962,12 @@ function loadLiveData(){
     });
     if(liveTeams.length > 0){
       TEAMS = liveTeams;
-      renderStandings(true);
       renderRivalry();
       renderDraftBoard();
       renderDraftSummary();
       renderTeams();
       renderBonusGames();
       renderChampionsThrone();
-      renderPlayoffBrackets();
       if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive, LAST_MATCHUPS.statusNote);
       if(LAST_RECAP) renderRecap(LAST_RECAP.week, LAST_RECAP.pairs, true);
       maybeComputePowerRankings();
@@ -7221,7 +6975,6 @@ function loadLiveData(){
       throw new Error("empty");
     }
   }).catch(function(){
-    renderStandings(false);
     document.getElementById("powerStatus").textContent = "Power rankings unavailable right now (live fetch was blocked by the browser).";
   });
 }
@@ -7252,7 +7005,6 @@ function maybeComputePowerRankings(){
   if(!POWER_TEAMS_READY || !POWER_MATCHUPS_READY) return;
 
   computePlayoffOdds();
-  renderStandings();
 
   Promise.all([
     getAllPlayers(),
@@ -10538,7 +10290,6 @@ function loadRecapManifest(){
   });
 }
 
-renderStandings(false);
 renderFallbackMatchups();
 renderRivalry();
 renderDraftBoard();
@@ -10553,7 +10304,6 @@ loadHomeData();
 loadRivalryHistory();
 loadTransactionStats();
 loadCurrentSeasonChampionStatus();
-loadPlayoffBrackets();
 initFaabBettingSystem();
 initLeagueBoardSystem();
 loadFaabBudgets();
