@@ -302,7 +302,6 @@
       ["section-ledger",       "slot-nutcast-ledger"],
       ["section-proposals",    "slot-nutcast-proposals"],
       ["section-chat",         "slot-nutcast-chat"],
-      ["section-standings",    "slot-standings-legacy"],
       ["section-power",        "slot-standings-power"],
       ["section-throne",       "slot-playoffs-throne"],
       ["section-rivalry",      "slot-matchups-rivalry"],
@@ -356,21 +355,6 @@
       }
     }
     moveEl("keyDatesPanel", "slot-timeline-keydates");
-
-    // Bracket mirrors: move ONLY .bracket-section blocks into Playoffs page (keep Standings table in Standings)
-    const champSec = document.getElementById("champBracketScroll")?.closest(".bracket-section");
-    const toiletSec = document.getElementById("toiletBracketScroll")?.closest(".bracket-section");
-    const bracketSlot = document.getElementById("slot-playoffs-brackets");
-    if (bracketSlot) {
-      [champSec, toiletSec].forEach(sec => {
-        if (!sec) return;
-        const card = document.createElement("article");
-        card.className = "ds-card";
-        card.style.marginBottom = "16px";
-        card.appendChild(sec);
-        bracketSlot.appendChild(card);
-      });
-    }
 
     // Hide the leftover empty shell of #section-home so it doesn't duplicate
     const legacyHome = document.getElementById("section-home");
