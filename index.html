@@ -4,9 +4,12 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>The NUT Fantasy Football League</title>
+<link rel="icon" type="image/webp" href="championship-trophy.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Inter:wght@400;500;600&family=Cinzel:wght@600;700;800&family=Luckiest+Guy&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="redesign.css">
 <style>
 
   :root{
@@ -2040,6 +2043,404 @@
   <img class="hero-banner-img" src="hero-banner.webp" alt="The NUT Fantasy Football League &mdash; Year 4 Dynasty League, 2026 Season">
 </div>
 
+
+<!-- DARK SPORTSBOOK SHELL: DESKTOP SIDEBAR -->
+<aside class="ds-side" aria-label="League navigation">
+  <div class="ds-brand">
+    <img class="ds-crest" src="championship-trophy.webp" alt="The NUT Fantasy Football League">
+    <div><h1>The NUT<br>Fantasy Football</h1><small>EST. 2023</small></div>
+  </div>
+  
+  <nav class="ds-nav" aria-label="Main">
+    <div class="ds-nav-grp"><span>Home</span>
+      <button type="button" data-page="home" class="active"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>The NUT Hall</button>
+      <button type="button" data-page="nutcast"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>The Nutcast &amp; Ledger</button>
+    </div>
+    <div class="ds-nav-grp"><span>Season</span>
+      <button type="button" data-page="standings"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Standings</button>
+      <button type="button" data-page="playoffs"><svg viewBox="0 0 24 24"><path d="M4 5h6v5h4V5h6M10 10v4h4v-4M12 14v5"/></svg>Playoffs</button>
+      <button type="button" data-page="matchups"><svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><circle cx="16" cy="12" r="4"/></svg>Matchups</button>
+      <button type="button" data-page="props"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Props</button>
+    </div>
+    <div class="ds-nav-grp"><span>Moves</span>
+      <button type="button" data-page="transactions"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>Transactions</button>
+      <button type="button" data-page="draft"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Draft</button>
+      <button type="button" data-page="players"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Players</button>
+    </div>
+    <div class="ds-nav-grp"><span>My Team</span>
+      <button type="button" data-page="franchise"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>My Franchise</button>
+      <button type="button" data-page="faab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>FAAB Betting</button>
+      <button type="button" data-page="lineup"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Lineup</button>
+      <button type="button" data-page="waivers"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Waivers</button>
+      <button type="button" data-page="trades"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>Trades</button>
+    </div>
+    <div class="ds-nav-grp"><span>History</span>
+      <button type="button" data-page="records"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 4v16"/></svg>Record Book</button>
+      <button type="button" data-page="awards"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM6 5H4v2a3 3 0 0 0 3 3M18 5h2v2a3 3 0 0 1-3 3M12 13v4M8 20h8"/></svg>Awards</button>
+      <button type="button" data-page="timeline"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7h8M8 12h8M8 17h8"/></svg>Timeline</button>
+      <button type="button" data-page="globalrank"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Global Rank</button>
+    </div>
+  </nav>
+  <figure class="ds-side-art" id="dsSideRivalry">
+    <img src="rivalry-prestige-vs-many-faced.webp" alt="Prestige Worldwide vs The Many-Faced Squad" loading="lazy">
+    <figcaption>Rivalry Gallery<br><span>Prestige vs. Many-Faced</span></figcaption>
+  </figure>
+  <div class="ds-me" id="dsSideMe">
+    <div class="ds-me-avatar" id="dsMeAvatar">NF</div>
+    <div><b id="dsMeName">Loading team…</b><small id="dsMeMgr">My Franchise</small></div>
+  </div>
+</aside>
+
+<!-- DARK SPORTSBOOK SHELL: MOBILE HEADER -->
+<header class="ds-mobilehead">
+  <div class="ds-mobilehead-brand">
+    <img src="championship-trophy.webp" alt="The NUT FFL">
+    <div><b>The NUT FFL</b><small>EST. 2023</small></div>
+  </div>
+  <button type="button" class="ds-mobile-menu-btn" id="dsMobileMenuBtn" aria-label="Open all pages">☰ Pages</button>
+</header>
+
+<!-- DARK SPORTSBOOK SHELL: MOBILE DRAWER -->
+<div class="ds-drawer-backdrop" id="dsDrawerBackdrop"></div>
+<aside class="ds-drawer" id="dsDrawer" aria-label="All league pages">
+  <div class="ds-drawer-head">
+    <b class="ds-serif" style="font-size:18px;color:#fff">All League Pages</b>
+    <button type="button" class="ds-drawer-close" id="dsDrawerClose" aria-label="Close menu">&times;</button>
+  </div>
+  
+  <nav class="ds-nav" aria-label="Main">
+    <div class="ds-nav-grp"><span>Home</span>
+      <button type="button" data-page="home" class="active"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>The NUT Hall</button>
+      <button type="button" data-page="nutcast"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>The Nutcast &amp; Ledger</button>
+    </div>
+    <div class="ds-nav-grp"><span>Season</span>
+      <button type="button" data-page="standings"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Standings</button>
+      <button type="button" data-page="playoffs"><svg viewBox="0 0 24 24"><path d="M4 5h6v5h4V5h6M10 10v4h4v-4M12 14v5"/></svg>Playoffs</button>
+      <button type="button" data-page="matchups"><svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><circle cx="16" cy="12" r="4"/></svg>Matchups</button>
+      <button type="button" data-page="props"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Props</button>
+    </div>
+    <div class="ds-nav-grp"><span>Moves</span>
+      <button type="button" data-page="transactions"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>Transactions</button>
+      <button type="button" data-page="draft"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Draft</button>
+      <button type="button" data-page="players"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Players</button>
+    </div>
+    <div class="ds-nav-grp"><span>My Team</span>
+      <button type="button" data-page="franchise"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>My Franchise</button>
+      <button type="button" data-page="faab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>FAAB Betting</button>
+      <button type="button" data-page="lineup"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Lineup</button>
+      <button type="button" data-page="waivers"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Waivers</button>
+      <button type="button" data-page="trades"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>Trades</button>
+    </div>
+    <div class="ds-nav-grp"><span>History</span>
+      <button type="button" data-page="records"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 4v16"/></svg>Record Book</button>
+      <button type="button" data-page="awards"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM6 5H4v2a3 3 0 0 0 3 3M18 5h2v2a3 3 0 0 1-3 3M12 13v4M8 20h8"/></svg>Awards</button>
+      <button type="button" data-page="timeline"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7h8M8 12h8M8 17h8"/></svg>Timeline</button>
+      <button type="button" data-page="globalrank"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Global Rank</button>
+    </div>
+  </nav>
+  <div style="margin-top:14px;padding-top:12px;border-top:1px solid #273247;display:flex;gap:8px;flex-wrap:wrap">
+    <button type="button" class="ds-btn ghost" style="flex:1" onclick="dsNavigate('nutcast','nutcast-chat')">League Chat</button>
+    <button type="button" class="ds-btn ghost" style="flex:1" onclick="dsNavigate('nutcast','nutcast-proposals')">Proposals</button>
+    <button type="button" class="ds-btn ghost" style="flex:1" onclick="dsNavigate('records','records-constitution')">Constitution</button>
+  </div>
+</aside>
+
+<!-- DARK SPORTSBOOK SHELL: MAIN COLUMN -->
+<main class="ds-main">
+  <div class="ds-main-inner">
+    <div class="ds-topbar">
+      <div class="ds-crumb" id="dsCrumb">Home / The NUT Hall</div>
+      <div class="ds-topbar-right">
+        <button type="button" class="ds-chip gold" onclick="dsNavigate('nutcast','nutcast-chat')">💬 Chat</button>
+        <button type="button" class="ds-chip" onclick="dsNavigate('nutcast','nutcast-proposals')">🗳️ Proposals</button>
+        <button type="button" class="ds-chip emerald" id="dsTopIdentity" onclick="dsNavigate('franchise')">My Franchise</button>
+      </div>
+    </div>
+
+    <!-- PAGE 1: HOME (THE NUT HALL) -->
+    <section class="ds-page active" id="ds-page-home">
+      <div id="dsHomeMount"></div>
+    </section>
+
+    <!-- PAGE 2: THE NUTCAST & LEDGER -->
+    <section class="ds-page" id="ds-page-nutcast">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">Weekly Broadcast &amp; League Wire</div>
+          <h2>The Nutcast &amp; Ledger</h2>
+          <p>Duke &ldquo;The Nutcracker&rdquo; Callahan audio broadcasts, weekly matchup recaps, league ledger, proposals, and live chat.</p>
+        </div>
+      </div>
+      <div class="ds-subtabs">
+        <button type="button" class="ds-subtab active" data-sub="nutcast-main">Nutcast &amp; Weekly Recap</button>
+        <button type="button" class="ds-subtab" data-sub="nutcast-ledger">League Ledger &amp; Earnings</button>
+        <button type="button" class="ds-subtab" data-sub="nutcast-proposals">Proposals &amp; Voting</button>
+        <button type="button" class="ds-subtab" data-sub="nutcast-chat">League Chat</button>
+      </div>
+      <div class="ds-subpanel" data-sub="nutcast-main" style="display:block">
+        <div id="dsNutcastHero"></div>
+        <div id="slot-nutcast-recap"></div>
+        <div id="slot-nutcast-archive"></div>
+      </div>
+      <div class="ds-subpanel" data-sub="nutcast-ledger" style="display:none"><div id="slot-nutcast-ledger"></div></div>
+      <div class="ds-subpanel" data-sub="nutcast-proposals" style="display:none"><div id="slot-nutcast-proposals"></div></div>
+      <div class="ds-subpanel" data-sub="nutcast-chat" style="display:none"><div id="slot-nutcast-chat"></div></div>
+    </section>
+
+    <!-- PAGE 3: STANDINGS -->
+    <section class="ds-page" id="ds-page-standings">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">2026 Dynasty Race</div>
+          <h2>League Standings &amp; Power</h2>
+          <p>Live Sleeper standings paired with league-calculated All-Play, Luck Index, Legacy Score, Power Rankings, and Monte Carlo Playoff Odds.</p>
+        </div>
+      </div>
+      <div class="ds-subtabs">
+        <button type="button" class="ds-subtab active" data-sub="standings-main">2026 Standings &amp; Metrics</button>
+        <button type="button" class="ds-subtab" data-sub="standings-power">Power Rankings &amp; Lines</button>
+        <button type="button" class="ds-subtab" data-sub="standings-alltime">Full Table &amp; All-Time</button>
+      </div>
+      <div class="ds-subpanel" data-sub="standings-main" style="display:block"><div id="dsStandingsMetrics"></div></div>
+      <div class="ds-subpanel" data-sub="standings-power" style="display:none"><div id="slot-standings-power"></div></div>
+      <div class="ds-subpanel" data-sub="standings-alltime" style="display:none"><div id="slot-standings-legacy"></div></div>
+    </section>
+
+    <!-- PAGE 4: PLAYOFFS -->
+    <section class="ds-page" id="ds-page-playoffs">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">Postseason &amp; Iron Throne</div>
+          <h2>Playoff Brackets &amp; Throne</h2>
+          <p>Live 2026 Championship and Toilet Bowl brackets from Sleeper alongside the interactive Iron Throne.</p>
+        </div>
+      </div>
+      <div class="ds-subtabs">
+        <button type="button" class="ds-subtab active" data-sub="playoffs-brackets">2026 Brackets</button>
+        <button type="button" class="ds-subtab" data-sub="playoffs-history">Playoff History (2023–2026)</button>
+        <button type="button" class="ds-subtab" data-sub="playoffs-throne">The Iron Throne</button>
+      </div>
+      <div class="ds-subpanel" data-sub="playoffs-brackets" style="display:block">
+        <div id="dsPlayoffsHero"></div>
+        <div id="slot-playoffs-brackets"></div>
+      </div>
+      <div class="ds-subpanel" data-sub="playoffs-history" style="display:none"><div id="dsPlayoffsHistoryMount"></div></div>
+      <div class="ds-subpanel" data-sub="playoffs-throne" style="display:none"><div id="slot-playoffs-throne"></div></div>
+    </section>
+
+    <!-- PAGE 5: MATCHUPS -->
+    <section class="ds-page" id="ds-page-matchups">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">Weekly Slate &amp; Head-to-Head</div>
+          <h2>Matchups &amp; Rivalry Hub</h2>
+          <p>Live weekly scoreboard, Dynasty Game of the Week picks, Compare Any Two H2H tool, rivalry posters, and full season schedule.</p>
+        </div>
+      </div>
+      <div class="ds-subtabs">
+        <button type="button" class="ds-subtab active" data-sub="matchups-slate">Weekly Slate &amp; GOTW</button>
+        <button type="button" class="ds-subtab" data-sub="matchups-rivalry">Rivalry Hub</button>
+        <button type="button" class="ds-subtab" data-sub="matchups-schedule">Full Schedule</button>
+      </div>
+      <div class="ds-subpanel" data-sub="matchups-slate" style="display:block">
+        <div id="dsMatchupsSlate"></div>
+        <div id="slot-matchups-gotw"></div>
+        <div id="slot-matchups-slate"></div>
+      </div>
+      <div class="ds-subpanel" data-sub="matchups-rivalry" style="display:none">
+        <div id="dsRivalryCompare"></div>
+        <div id="slot-matchups-rivalry"></div>
+      </div>
+      <div class="ds-subpanel" data-sub="matchups-schedule" style="display:none"><div id="slot-matchups-schedule"></div></div>
+    </section>
+
+    <!-- PAGE 6: TRANSACTIONS -->
+    <section class="ds-page" id="ds-page-transactions">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">Moves &amp; Waiver Wire</div>
+          <h2>Transactions &amp; Trades</h2>
+          <p>Live 2026 trades, FAAB waiver claims, and free agent additions pulled directly from Sleeper.</p>
+        </div>
+      </div>
+      <div id="dsTransactionsMount"></div>
+    </section>
+
+    <!-- PAGE 7: DRAFT -->
+    <section class="ds-page" id="ds-page-draft">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">Rookie &amp; Startup History</div>
+          <h2>Draft Room &amp; Slot-Relative Grades</h2>
+          <p>League-calculated slot-relative draft grades and searchable 2023–2026 draft boards.</p>
+        </div>
+      </div>
+      <div class="ds-subtabs">
+        <button type="button" class="ds-subtab active" data-sub="draft-grades">Slot-Relative Grades</button>
+        <button type="button" class="ds-subtab" data-sub="draft-board">Full Draft Board</button>
+      </div>
+      <div class="ds-subpanel" data-sub="draft-grades" style="display:block"><div id="slot-draft-grades"></div></div>
+      <div class="ds-subpanel" data-sub="draft-board" style="display:none"><div id="slot-draft-board"></div></div>
+    </section>
+
+    <!-- PAGE 8: MY FRANCHISE -->
+    <section class="ds-page" id="ds-page-franchise">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">Franchise Headquarters</div>
+          <h2>My Franchise</h2>
+          <p>Signed-in team trophy case, league-calculated Manager Rating, all-time H2H rivals &amp; nemeses, and all 12 franchise profiles.</p>
+        </div>
+      </div>
+      <div class="ds-subtabs">
+        <button type="button" class="ds-subtab active" data-sub="franchise-profile">My Franchise Profile</button>
+        <button type="button" class="ds-subtab" data-sub="franchise-all">All 12 Franchises</button>
+      </div>
+      <div class="ds-subpanel" data-sub="franchise-profile" style="display:block"><div id="dsFranchiseMount"></div></div>
+      <div class="ds-subpanel" data-sub="franchise-all" style="display:none"><div id="slot-franchise-all"></div></div>
+    </section>
+
+    <!-- PAGE 9: FAAB BETTING -->
+    <section class="ds-page" id="ds-page-faab">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">Live Shared Sportsbook</div>
+          <h2>FAAB Betting &amp; Bonus Games</h2>
+          <p>Place passcode-protected FAAB wagers synced in real time via Firestore, track your balance &amp; ledger, and view weekly bonus games.</p>
+        </div>
+      </div>
+      <div class="ds-subtabs">
+        <button type="button" class="ds-subtab active" data-sub="faab-book">FAAB Sportsbook &amp; Ledger</button>
+        <button type="button" class="ds-subtab" data-sub="faab-bonus">Weekly Bonus Games</button>
+      </div>
+      <div class="ds-subpanel" data-sub="faab-book" style="display:block">
+        <div id="dsFaabKpis"></div>
+        <div id="slot-faab-book"></div>
+      </div>
+      <div class="ds-subpanel" data-sub="faab-bonus" style="display:none"><div id="slot-faab-bonus"></div></div>
+    </section>
+
+    <!-- PAGE 10: RECORD BOOK -->
+    <section class="ds-page" id="ds-page-records">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">All-Time Archives</div>
+          <h2>Record Book &amp; Constitution</h2>
+          <p>The 6-chapter all-time record book, official league constitution, and commissioner contact.</p>
+        </div>
+      </div>
+      <div class="ds-subtabs">
+        <button type="button" class="ds-subtab active" data-sub="records-book">6-Chapter Record Book</button>
+        <button type="button" class="ds-subtab" data-sub="records-constitution">Constitution</button>
+        <button type="button" class="ds-subtab" data-sub="records-contact">Contact Us</button>
+      </div>
+      <div class="ds-subpanel" data-sub="records-book" style="display:block">
+        <div id="dsRecordsOverview"></div>
+        <div id="slot-records-legacy" style="display:none"></div>
+      </div>
+      <div class="ds-subpanel" data-sub="records-constitution" style="display:none"><div id="slot-records-constitution"></div></div>
+      <div class="ds-subpanel" data-sub="records-contact" style="display:none"><div id="slot-records-contact"></div></div>
+    </section>
+
+    <!-- PAGE 11: AWARDS -->
+    <section class="ds-page" id="ds-page-awards">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">Honors &amp; Hardware</div>
+          <h2>Season &amp; All-Time Awards</h2>
+          <p>Auto-calculated 2026 season superlatives from Sleeper alongside our 2023–2026 championship roll.</p>
+        </div>
+      </div>
+      <div id="dsAwardsMount"></div>
+    </section>
+
+    <!-- PAGE 12: TIMELINE -->
+    <section class="ds-page" id="ds-page-timeline">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">Est. 2023</div>
+          <h2>League Timeline &amp; Key Dates</h2>
+          <p>Four seasons of dynasty history from our 2023 inaugural draft through the 2026 chase, plus upcoming league countdowns.</p>
+        </div>
+      </div>
+      <div id="dsTimelineMount"></div>
+      <div id="slot-timeline-keydates" style="margin-top:16px"></div>
+    </section>
+
+    <!-- PAGE 13: PROPS -->
+    <section class="ds-page" id="ds-page-props">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">Season · Focus Mode</div>
+          <h2>Weekly League Props</h2>
+          <p>Ten weekly matchup and scoring props built from live Sleeper results, plus quick access to Weekly Bonus Games.</p>
+        </div>
+        <button type="button" class="ds-btn ghost" onclick="dsNavigate('faab','faab-bonus')">Weekly Bonus Games →</button>
+      </div>
+      <div id="dsPropsMount"></div>
+    </section>
+
+    <!-- PAGE 14: PLAYERS -->
+    <section class="ds-page" id="ds-page-players">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">Moves · Player Archive</div>
+          <h2>League Players &amp; Hall of Famers</h2>
+          <p>Search every rostered player (2023–2026), view Hall of Famers, Player of the Day, Best of the Week, and One-Week Wonders.</p>
+        </div>
+      </div>
+      <div id="dsPlayersMount"></div>
+    </section>
+
+    <!-- PAGE 15: LINEUP -->
+    <section class="ds-page" id="ds-page-lineup">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">My Team · Optimal Lineup Audit</div>
+          <h2>Lineup Optimizer</h2>
+          <p>Compare any manager's submitted starters against their exact legal optimal lineup for every 2026 week.</p>
+        </div>
+      </div>
+      <div id="dsLineupMount"></div>
+    </section>
+
+    <!-- PAGE 16: WAIVERS -->
+    <section class="ds-page" id="ds-page-waivers">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">My Team · Wire &amp; Budgets</div>
+          <h2>Waiver Wire &amp; FAAB Remaining</h2>
+          <p>2026 positional waiver claims and live Sleeper FAAB budgets across all 12 franchises.</p>
+        </div>
+      </div>
+      <div id="dsWaiversMount"></div>
+    </section>
+
+    <!-- PAGE 17: TRADES -->
+    <section class="ds-page" id="ds-page-trades">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">My Team · Deal Desk</div>
+          <h2>Trade Ideas &amp; Trade Values</h2>
+          <p>Build custom trade proposals using live 2026 rosters and inspect the league's most traded players and positional values.</p>
+        </div>
+      </div>
+      <div id="dsTradesMount"></div>
+    </section>
+
+    <!-- PAGE 18: GLOBAL RANK -->
+    <section class="ds-page" id="ds-page-globalrank">
+      <div class="ds-page-head">
+        <div>
+          <div class="ds-eyebrow">History · Composite Score</div>
+          <h2>Global Manager Rank</h2>
+          <p>All-time composite manager rating combining Results, Start &amp; Sit Efficiency, Trades &amp; Pickups, and Draft Value.</p>
+        </div>
+      </div>
+      <div id="dsGlobalRankMount"></div>
+    </section>
+
+
 <div class="wrap">
 
   <div class="section active" id="section-home">
@@ -2583,6 +2984,19 @@
 
 </div>
 
+
+  </div>
+</main>
+
+<!-- DARK SPORTSBOOK SHELL: MOBILE BOTTOM TAB BAR -->
+<nav class="ds-tabbar" aria-label="Mobile navigation">
+  <button type="button" data-tab="home" class="active"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+  <button type="button" data-tab="season"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Season</span></button>
+  <button type="button" data-tab="betting"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>Betting</span></button>
+  <button type="button" data-tab="team"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg><span>My Team</span></button>
+  <button type="button" data-tab="more"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button>
+</nav>
+
 <script>
 // ---------- FAAB BETTING SYNC CONFIG (OPTIONAL) ----------
 // Fill these in with your own free Firebase project's config (Firebase Console -> Project
@@ -3092,13 +3506,15 @@ const FALLBACK_MATCHUPS = {
 let LAST_MATCHUPS = null;
 let CURRENT_NFL_WEEK = null; // in-progress week; excluded from all-time stats until it's final
 
-function renderMatchups(week, pairsWithScores, usedLive){
-  LAST_MATCHUPS = {week: week, pairs: pairsWithScores, usedLive: usedLive};
+function renderMatchups(week, pairsWithScores, usedLive, statusNote){
+  LAST_MATCHUPS = {week: week, pairs: pairsWithScores, usedLive: usedLive, statusNote: statusNote || "", isFinalFallback: Boolean(statusNote)};
   document.getElementById("matchupsTitle").textContent = "Week " + week + " Matchups";
   document.getElementById("matchupsWeekNum").textContent = week;
-  document.getElementById("matchupsStatus").textContent = usedLive
-    ? "Live from Sleeper."
-    : "Showing the Week 1 schedule (live Sleeper fetch was blocked by the browser).";
+  document.getElementById("matchupsStatus").textContent = statusNote
+    ? statusNote
+    : (usedLive
+      ? "Live from Sleeper."
+      : "Showing the Week 1 schedule (live Sleeper fetch was blocked by the browser).");
 
   const grid = document.getElementById("matchupsGrid");
   grid.innerHTML = pairsWithScores.map(function(m){
@@ -3149,6 +3565,7 @@ function renderMatchups(week, pairsWithScores, usedLive){
 
   maybeComputeGameOfWeek();
   renderBettingPanel();
+  window.dispatchEvent(new CustomEvent("ds-matchups-updated"));
 }
 
 function renderFallbackMatchups(){
@@ -3330,9 +3747,21 @@ function loadHomeData(){
     CURRENT_NFL_WEEK = week;
     settleAllPendingWagers();
 
-    fetchMatchupPairs(week).then(function(pairs){
-      if(pairs.length === 0) throw new Error("no matchups yet");
-      renderMatchups(week, pairs, true);
+    (function findLatestMatchupWeek(w){
+      return fetchMatchupPairs(w).then(function(pairs){
+        if(pairs.length > 0) return { week: w, pairs: pairs };
+        if(w <= 1) return null;
+        return findLatestMatchupWeek(w - 1);
+      });
+    })(week).then(function(found){
+      if(found){
+        const note = found.week < week
+          ? ("Showing Week " + found.week + " because Week " + week + " has no pairings yet.")
+          : "";
+        renderMatchups(found.week, found.pairs, true, note);
+      } else {
+        renderFallbackMatchups();
+      }
     }).catch(function(){
       renderFallbackMatchups();
     });
@@ -5131,7 +5560,7 @@ function maybeComputeGameOfWeek(){
       if(existing){
         GOTW_PICK = existing;
         renderGameOfWeek(existing, week);
-        if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive);
+        if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive, LAST_MATCHUPS.statusNote);
         return;
       }
       // last week's saved matchup isn't part of this week's pairs -- fall through and pick fresh
@@ -5171,7 +5600,7 @@ function maybeComputeGameOfWeek(){
     }
 
     renderGameOfWeek(pick, week);
-    if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive);
+    if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive, LAST_MATCHUPS.statusNote);
   } finally {
     GOTW_COMPUTE_IN_PROGRESS = false;
   }
@@ -5693,7 +6122,7 @@ function loadRivalryHistory(){
     buildAndRenderRecords(results);
     renderSchedule(results);
     maybeComputePowerRankings();
-    if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive);
+    if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive, LAST_MATCHUPS.statusNote);
   }).catch(function(){
     RIVALRY_HISTORY = "error";
     renderRivalry();
@@ -6530,6 +6959,9 @@ function goToTeam(teamName, skipPush){
 }
 
 window.addEventListener("popstate", function(e){
+  // Dark sportsbook redesign entries are handled by redesign.js / records-engine.js.
+  if(e.state && e.state.ds) return;
+  if(document.getElementById("ds-page-home")) return;
   const state = e.state || {section: "home"};
   goToSection(state.section, true);
   if(state.team) showTeamDetail(state.team);
@@ -6707,7 +7139,7 @@ function loadLiveData(){
       renderBonusGames();
       renderChampionsThrone();
       renderPlayoffBrackets();
-      if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive);
+      if(LAST_MATCHUPS) renderMatchups(LAST_MATCHUPS.week, LAST_MATCHUPS.pairs, LAST_MATCHUPS.usedLive, LAST_MATCHUPS.statusNote);
       if(LAST_RECAP) renderRecap(LAST_RECAP.week, LAST_RECAP.pairs, true);
       maybeComputePowerRankings();
     } else {
@@ -7335,7 +7767,7 @@ function renderPowerLines(finalScores, linesData){
       '<div class="plchart-controls">' +
         '<button class="plchart-play" id="plPlayBtn" aria-label="Play trajectory" type="button">&#9654;</button>' +
         '<div class="plchart-scrubwrap">' +
-          '<input type="range" class="plchart-scrub" id="plScrub" min="0" max="' + (numCols-1) + '" value="' + (numCols-1) + '" step="1">' +
+          '<input type="range" class="plchart-scrub" id="plScrub" aria-label="Power chart week" min="0" max="' + (numCols-1) + '" value="' + (numCols-1) + '" step="1">' +
           '<span class="plchart-scrub-handle">\u{1F3C8}</span>' +
         '</div>' +
         '<span class="plchart-scrub-label"></span>' +
@@ -8371,6 +8803,7 @@ function renderBettingPanel(){
   refreshBettingLedgerIfShowing();
   renderLedger();
   renderFaabLedgerSection();
+  window.dispatchEvent(new CustomEvent("ds-betting-updated"));
 }
 
 // ---------- FAAB BETTING LEDGER (persistent, per-team, underneath FAAB Betting Lines) ----------
@@ -9280,22 +9713,34 @@ function initLeagueBoardSystem(){
   function attachFirebaseListeners(){
     BOARD_PROPOSALS = [];
     BOARD_CHAT = [];
+    const voteUnsubs = {};
     FAAB_FB.onSnapshot(FAAB_FB.collection(FAAB_FB.db, "proposals"), function(snap){
       BOARD_PROPOSALS = snap.docs.map(function(d){ return Object.assign({id: d.id}, d.data()); });
+      const activeIds = {};
+      BOARD_PROPOSALS.forEach(function(p){
+        activeIds[p.id] = true;
+        if(!voteUnsubs[p.id]){
+          voteUnsubs[p.id] = FAAB_FB.onSnapshot(
+            FAAB_FB.collection(FAAB_FB.db, "proposals", p.id, "votes"),
+            function(vsnap){
+              const map = {};
+              vsnap.docs.forEach(function(vd){ map[vd.id] = vd.data(); });
+              BOARD_VOTES_BY_PROPOSAL[p.id] = map;
+              renderProposalsPanel();
+            },
+            function(){ /* per-proposal vote listener error */ }
+          );
+        }
+      });
+      Object.keys(voteUnsubs).forEach(function(pid){
+        if(!activeIds[pid]){
+          if(typeof voteUnsubs[pid] === "function") voteUnsubs[pid]();
+          delete voteUnsubs[pid];
+          delete BOARD_VOTES_BY_PROPOSAL[pid];
+        }
+      });
       renderProposalsPanel();
     }, function(){ showBoardToast("Board sync connection issue — retrying…"); });
-    FAAB_FB.onSnapshot(FAAB_FB.collectionGroup(FAAB_FB.db, "votes"), function(snap){
-      const byProposal = {};
-      snap.docs.forEach(function(d){
-        const proposalRef = d.ref.parent && d.ref.parent.parent;
-        const proposalId = proposalRef ? proposalRef.id : null;
-        if(!proposalId) return;
-        if(!byProposal[proposalId]) byProposal[proposalId] = {};
-        byProposal[proposalId][d.id] = d.data();
-      });
-      BOARD_VOTES_BY_PROPOSAL = byProposal;
-      renderProposalsPanel();
-    });
     FAAB_FB.onSnapshot(FAAB_FB.collection(FAAB_FB.db, "chat_messages"), function(snap){
       BOARD_CHAT = snap.docs.map(function(d){ return Object.assign({id: d.id}, d.data()); });
       renderChatPanel();
@@ -10289,5 +10734,8 @@ startTicker();
 startKeyDateCountdowns();
 </script>
 
+<script src="records-engine.js"></script>
+<script src="fh-pages.js"></script>
+<script src="redesign.js"></script>
 </body>
 </html>
