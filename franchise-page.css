@@ -343,3 +343,15 @@
 
 /* Keep the credit line last when columns collapse into an ordered stack (<=1180px). */
 @media(max-width:1180px){#nfRoot .nf-credit{order:8}}
+
+#nfRoot .agebar{flex-direction:column;align-items:stretch;gap:6px}
+#nfRoot .agebar>div{flex:0 1 auto;min-width:0;max-width:100%}
+#nfRoot .agebar .agepair{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 9px;margin-top:2px}
+#nfRoot .agebar .agepair b{margin:0;white-space:nowrap}
+#nfRoot .agebar .agesep{color:var(--slate)}
+@media(max-width:650px){
+ #nfRoot .agebar .agepair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #nfRoot .agebar .agepair b{white-space:normal}
+ #nfRoot .agebar .agepair b small{display:block;margin-top:2px}
+ #nfRoot .agebar .agesep{display:none}
+}
