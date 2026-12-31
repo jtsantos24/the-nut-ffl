@@ -15,8 +15,8 @@
 <link rel="stylesheet" href="bonus.css">
 <link rel="stylesheet" href="draft-page.css">
 <link rel="stylesheet" href="playoffs-page.css">
-<link rel="stylesheet" href="franchise-page.css">
-<link rel="stylesheet" href="roster-age.css">
+<link rel="stylesheet" href="franchise-page.css?v=20261231-roster-age-fix">
+<link rel="stylesheet" href="roster-age.css?v=20261231-roster-age-fix">
 <style>
 
   :root{
@@ -2301,7 +2301,7 @@
         <button type="button" class="ds-subtab" data-sub="franchise-age">Roster Age</button>
       </div>
       <div class="ds-subpanel" data-sub="franchise-profile" style="display:block"><div id="dsFranchiseMount"></div></div>
-      <div class="ds-subpanel" data-sub="franchise-age" style="display:none"><div id="raRoot"></div></div>
+      <div class="ds-subpanel" data-sub="franchise-age" style="display:none"><div id="raRoot"><div class="ra-panel ra-empty" role="status">Loading roster ages from Sleeper…</div></div></div>
     </section>
 
     <!-- PAGE 9: SPORTSBOOK (FAAB BETTING + LEAGUE PROPS + BONUS GAMES) -->
@@ -10256,7 +10256,7 @@ startTicker();
 startKeyDateCountdowns();
 </script>
 
-<script src="records-engine.js"></script>
+<script src="records-engine.js?v=20261231-roster-age-fix"></script>
 <script src="trade-values.js"></script>
 <script src="dynasty-model.js"></script>
 <script src="fh-pages.js"></script>
@@ -10264,10 +10264,22 @@ startKeyDateCountdowns();
 <script src="sportsbook-engine.js"></script>
 <script src="sportsbook.js"></script>
 <script src="bonus.js"></script>
-<script src="redesign.js"></script>
+<script src="redesign.js?v=20261231-roster-age-fix"></script>
 <script src="draft-page.js"></script>
 <script src="playoffs-page.js"></script>
-<script src="roster-age.js"></script>
-<script src="franchise-page.js"></script>
+<script src="roster-age.js?v=20261231-roster-age-fix"></script>
+<script src="franchise-page.js?v=20261231-roster-age-fix"></script>
+<script>
+/* Fallback when the Roster Age page script itself cannot load. */
+(function () {
+  function check() {
+    var root = document.getElementById("raRoot");
+    if (!root || window.NutFranchisePage) return;
+    root.innerHTML = '<div class="ra-panel ra-empty" role="alert"><p>Roster ages could not be loaded. Check your connection and try again.</p><button type="button" class="ra-retry">Try again</button></div>';
+    root.querySelector("button").addEventListener("click", function () { window.location.reload(); });
+  }
+  document.addEventListener("DOMContentLoaded", check);
+})();
+</script>
 </body>
 </html>

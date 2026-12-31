@@ -120,8 +120,11 @@
       try {
         S.core = await NR.NutArchive.loadCore();
         try { if (!S.core.players || !Object.keys(S.core.players).length) await NR.NutArchive.ensurePlayers(); } catch (_) {}
-        S.players = await playersDb(S.core);
+        const players = await playersDb(S.core);
+        if ((players && Object.keys(players).length) || !S.players || !Object.keys(S.players).length) S.players = players;
       } catch (e) { S.errors.push("archive: " + (e && e.message || e)); }
+      S.baseLoaded = true;
+      if (raBoardActive()) render(false);
       const jobs = [];
       jobs.push((async () => {
         try {
@@ -134,6 +137,7 @@
       })());
       jobs.push((async () => {
         try { await loadLineups(); } catch (e) { S.errors.push("lineups: " + (e && e.message || e)); }
+        if (raBoardActive()) render(false);
       })());
       jobs.push((async () => {
         try {
@@ -586,6 +590,99 @@
   let raMode = "full";
   let raSort = { key: "rank", dir: "asc" };
   let raHtml = "";
+  let raTimer = null;
+  let raTimedOut = false;
+  let raRetrying = false;
+  let raRetryFailed = false;
+  let raAttempt = 0;
+  let raHighlight = null;
+  let raScrollPending = false;
+  const RA_TIMEOUT_MS = 20000;
+
+  function raClearTimer() {
+    if (raTimer) clearTimeout(raTimer);
+    raTimer = null;
+  }
+  function raStartTimer() {
+    if (raTimer) return;
+    raTimer = setTimeout(() => {
+      raTimer = null;
+      raTimedOut = true;
+      raRetrying = false;
+      raAttempt++;
+      if (raBoardActive()) render(false);
+    }, RA_TIMEOUT_MS);
+  }
+  function raStatus(error) {
+    if (error) {
+      return '<div class="ra-panel ra-empty" role="alert"><p>' +
+        (raTimedOut ? 'Roster ages are taking too long to load from Sleeper.' : 'Roster ages could not be loaded from Sleeper.') +
+        ' Check your connection and try again.</p><button type="button" class="ra-retry" data-ra-retry>Try again</button></div>';
+    }
+    return '<div class="ra-panel ra-empty" role="status" aria-live="polite">Loading roster ages from Sleeper…</div>';
+  }
+  async function raFetchPlayers() {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    let timer;
+    try {
+      const request = fetch(API + "/players/nfl", controller ? { signal: controller.signal } : {})
+        .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(p => {
+          if (!p || typeof p !== "object" || Array.isArray(p) || !Object.keys(p).length) throw new Error("No player data");
+          return p;
+        });
+      return await Promise.race([request, new Promise((_, reject) => {
+        timer = setTimeout(() => { if (controller) controller.abort(); reject(new Error("Request timed out")); }, RA_TIMEOUT_MS);
+      })]);
+    } finally { clearTimeout(timer); }
+  }
+  async function retryRosterAge() {
+    if (raRetrying) return;
+    // A reload also recovers missing scripts and a failed or stalled league archive.
+    if (!window.NutRosterAge || !S.core || !Array.isArray(S.core.seasons) || !S.core.seasons.length ) {
+      window.location.reload();
+      return;
+    }
+    const attempt = ++raAttempt;
+    raClearTimer();
+    raTimedOut = false;
+    raRetryFailed = false;
+    raRetrying = true;
+    raStartTimer();
+    render(false);
+    try {
+      const players = await raFetchPlayers();
+      if (attempt !== raAttempt) return;
+      S.players = players;
+      S.core.players = players;
+      raClearTimer();
+      raRetrying = false;
+      raTimedOut = false;
+      render(true);
+      if (!Object.keys(S.lineups || {}).length) {
+        loadLineups().then(() => render(false)).catch(() => {});
+      }
+    } catch (e) {
+      if (attempt !== raAttempt) return;
+      raClearTimer();
+      raRetrying = false;
+      raRetryFailed = true;
+      render(false);
+    }
+  }
+  function raRevealHighlight() {
+    if (!raScrollPending || !raHighlight || !raBoardActive()) return;
+    const row = document.querySelector('#raRoot tr[data-roster="' + raHighlight + '"].ra-highlighted');
+    if (!row) return;
+    requestAnimationFrame(() => {
+      if (!raScrollPending || !raBoardActive()) return;
+      const current = document.querySelector('#raRoot tr[data-roster="' + raHighlight + '"].ra-highlighted');
+      if (!current) return;
+      raScrollPending = false;
+      current.focus({ preventScroll: true });
+      current.scrollIntoView({ block: "center" });
+    });
+  }
 
   const raWord = n => { const v = n % 100, s = ["th", "st", "nd", "rd"]; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
   function raRankText(A, t, key) {
@@ -609,10 +706,18 @@
     const p = document.querySelector('#ds-page-franchise .ds-subpanel[data-sub="franchise-age"]');
     return !!(p && p.style.display !== "none");
   }
-  function openRosterAge() {
+  function openRosterAge(rid) {
     if (typeof window.dsNavigate !== "function") return;
+    if (rid) {
+      raMode = "full";
+      raSort = { key: "rank", dir: "asc" };
+      raHighlight = Number(rid);
+      raScrollPending = true;
+    }
     window.dsNavigate("roster-age");
     clearAgeTeamQuery();
+    render(false);
+    raRevealHighlight();
   }
   function clearAgeTeamQuery() {
     try {
@@ -628,8 +733,8 @@
     const A = M.rosterAge, x = A && A.teams[t.rid];
     const ok = A && A.ready && x && x.full.avg != null;
     return '<a class="kpi agekpi" id="franchiseAgeTile" href="#roster-age"' +
-      (ok ? ' aria-label="Avg Age ' + fmt1(x.full.avg) + ' · ' + esc(raRankText(A, x, "full")) + '. View roster age rankings"' : '') + '>' +
-      '<span class="kl">Avg Age</span>' +
+      (ok ? ' aria-label="Avg Age (full roster) ' + fmt1(x.full.avg) + ' · ' + esc(raRankText(A, x, "full")) + '. View roster age rankings"' : '') + '>' +
+      '<span class="kl">Avg Age (full roster)</span>' +
       (ok ? '<b class="kv">' + fmt1(x.full.avg) + ' <small>years</small></b><span class="ks">' + esc(raCap(raRankText(A, x, "full"))) + '</span>' :
         '<b class="kv">—</b><span class="ks">' + (S.loaded ? 'Unavailable' : 'Loading…') + '</span>') +
       '</a>';
@@ -638,11 +743,26 @@
   function renderRosterAge(M) {
     const root = document.getElementById("raRoot");
     if (!root || !raBoardActive()) return;
+    try {
+      renderRosterAgeContent(M, root);
+    } catch (e) {
+      console.error("Roster Age", e);
+      raClearTimer();
+      root.innerHTML = '<div class="ra-panel ra-empty" role="alert"><p>Roster ages could not be displayed. Try again to reload the rankings.</p><button type="button" class="ra-retry" data-ra-retry data-ra-reload>Try again</button></div>';
+      raHtml = "";
+      raBind(root);
+    }
+  }
+
+  function renderRosterAgeContent(M, root) {
     let html;
     const A = M && M.rosterAge;
     if (!A || !A.ready) {
-      html = '<div class="ra-panel ra-empty" role="status">' + (S.loaded ? 'Roster ages could not be loaded from Sleeper. Please refresh to try again.' : 'Loading roster ages from Sleeper…') + '</div>';
+      const failed = raTimedOut || raRetryFailed || !window.NutRosterAge || (!raRetrying && (S.loaded || S.baseLoaded));
+      if (failed) raClearTimer(); else raStartTimer();
+      html = raStatus(failed);
     } else {
+      raClearTimer();
       const key = raMode, L = A.league[key];
       const modeName = key === "full" ? "Full roster" : "Starters";
       const secondary = key === "full" ? "starters" : "full";
@@ -668,6 +788,13 @@
       const dateText = A.date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
       const weeks = Array.from(new Set(A.rows.map(t => t.week).filter(w => w != null))).sort((a, b) => a - b);
 
+      if (!A.rows.length) {
+        raHtml = '<div class="ra-panel ra-empty" role="alert"><p>No rosters were returned by Sleeper.</p><button type="button" class="ra-retry" data-ra-retry data-ra-reload>Try again</button></div>';
+        root.innerHTML = raHtml;
+        const retry = root.querySelector("[data-ra-reload]");
+        retry.addEventListener("click", () => window.location.reload());
+        return;
+      }
       const sortHead = (sortKey, label, cls) => {
         const active = raSort.key === sortKey;
         const aria = active ? (raSort.dir === "asc" ? "ascending" : "descending") : "none";
@@ -680,9 +807,11 @@
         const v = t[key].avg;
         const d = v != null && L.avg != null ? v - L.avg : null;
         const width = d == null ? 0 : Math.abs(d) / scale * 50;
-        const badge = isYoung(t) ? '<span class="ra-badge ra-young">Youngest</span>' : isOld(t) ? '<span class="ra-badge ra-old">Oldest</span>' : '';
+        const rankBadge = isYoung(t) ? '<span class="ra-badge ra-young">Youngest</span>' : isOld(t) ? '<span class="ra-badge ra-old">Oldest</span>' : '';
+        const badge = (Number(raHighlight) === Number(t.rid) ? '<span class="ra-badge ra-selected">Selected franchise</span>' : '') + rankBadge;
         const desc = d == null ? "No age comparison available" : Math.abs(d).toFixed(1) === "0.0" ? "Same as league average" : Math.abs(d).toFixed(1) + " years " + (d < 0 ? "younger" : "older") + " than league average";
-        return '<tr role="row" data-roster="' + t.rid + '">' +
+        const highlighted = Number(raHighlight) === Number(t.rid);
+        return '<tr role="row" data-roster="' + t.rid + '"' + (highlighted ? ' class="ra-highlighted" aria-current="true" tabindex="-1"' : '') + '>' +
           '<td role="cell" class="ra-rank">' + (t.ranks[key] == null ? "—" : (t.ties[key] ? "=" : "") + t.ranks[key]) + '</td>' +
           '<th role="rowheader" scope="row" class="ra-team"><a href="' + esc(teamUrl(t.rid)) + '" data-ra-team="' + t.rid + '"><img src="' + av(t.avatar) + '" alt="" loading="lazy"><span class="ra-teamcopy"><span class="ra-name">' + esc(t.name) + '</span><span class="ra-meta">' + badge + '<span>' + t[key].count + ' players' + (t[key].missing ? ' · ' + t[key].missing + ' excluded' : '') + '</span></span></span></a></th>' +
           '<td role="cell" class="ra-main"><b>' + fmt1(v) + '</b><small class="ra-mobilelabel">' + modeName + '</small></td>' +
@@ -735,7 +864,8 @@
         '</div></details></section>';
     }
 
-    if (html === raHtml && root.innerHTML) return;
+    raBind(root);
+    if (html === raHtml && root.innerHTML) { raRevealHighlight(); return; }
     const active = document.activeElement && root.contains(document.activeElement) ? document.activeElement : null;
     let selector = null;
     if (active) {
@@ -750,9 +880,18 @@
     const details = root.querySelector("#raMethod");
     if (details) details.open = detailsOpen;
     if (selector) { const el = root.querySelector(selector); if (el) el.focus({ preventScroll: true }); }
+    raRevealHighlight();
+  }
+  function raBind(root) {
     if (!root.dataset.bound) {
       root.dataset.bound = "1";
       root.addEventListener("click", e => {
+        const retry = e.target.closest("[data-ra-retry]");
+        if (retry) {
+          if (retry.hasAttribute("data-ra-reload")) window.location.reload();
+          else retryRosterAge();
+          return;
+        }
         const mode = e.target.closest("[data-ra-mode]");
         const sort = e.target.closest("[data-ra-sort]");
         const team = e.target.closest("[data-ra-team]");
@@ -1019,9 +1158,9 @@
     if (ageTile) ageTile.addEventListener("click", e => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      openRosterAge();
+      openRosterAge(teamFromUrl());
       const h = document.getElementById("raHeading");
-      if (h) h.focus({ preventScroll: true });
+      if (h && !raHighlight) h.focus({ preventScroll: true });
     });
     root.querySelectorAll("[data-goto]").forEach(a => a.addEventListener("click", e => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -1052,6 +1191,11 @@
       }
     }, 0);
       setTimeout(() => render(true), 0);
+    }));
+    document.querySelectorAll('#ds-page-franchise .ds-subtab').forEach(btn => btn.addEventListener("click", () => {
+      raHighlight = null;
+      raScrollPending = false;
+      if (raBoardActive()) render(false);
     }));
     window.addEventListener("popstate", () => setTimeout(() => render(true), 0));
     window.addEventListener("ds-page-changed", e => {
