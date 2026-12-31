@@ -85,6 +85,25 @@
     return "";
   }
 
+  // Optional per-episode video (manifest fields: video, poster). Paths are relative to
+  // recaps/ (e.g. "video/2026-wk17-preview.mp4"), like audioFile. Episodes without a
+  // video keep the original audio player.
+  function resolveRecapAsset(p) {
+    if (!p || typeof p !== "string") return "";
+    if (/^https?:/i.test(p)) return p;
+    return /^recaps\//i.test(p) ? p : ("recaps/" + p.replace(/^\/+/, ""));
+  }
+  function resolveEpisodeVideo(ep) {
+    return ep && ep.video ? resolveRecapAsset(ep.video) : "";
+  }
+  function resolveEpisodePoster(ep) {
+    return ep && ep.poster ? resolveRecapAsset(ep.poster) : "";
+  }
+  function episodeWeekLabel(ep) {
+    if (ep && ep.kind === "preview") return "PREVIEW";
+    return "WK " + (ep ? ep.week : "");
+  }
+
   function esc(str) {
     return String(str == null ? "" : str)
       .replace(/&/g, "&amp;")
@@ -1263,15 +1282,67 @@
       '</div>';
     }).join("");
 
-    const archiveRows = list.slice(0, 10).map((item, idx) =>
-      '<button type="button" class="ds-ep-row' + (idx === selectedNutcastIdx ? ' active' : '') + '" data-ep-idx="' + idx + '">' +
-        '<span class="ds-ep-wk">WK ' + esc(item.week) + '</span>' +
+    const archiveRows = list.slice(0, 10).map((item, idx) => {
+      const itemVideo = resolveEpisodeVideo(item);
+      const itemPoster = resolveEpisodePoster(item);
+      const media = itemVideo
+        ? '<span class="ds-ep-thumb" aria-hidden="true">' +
+            (itemPoster ? '<img src="' + esc(itemPoster) + '" alt="" loading="lazy">' : '') +
+            '<span class="ds-ep-thumb-play">&#9654;</span>' +
+          '</span>'
+        : '';
+      return '<button type="button" class="ds-ep-row' + (itemVideo ? ' has-video' : '') + (idx === selectedNutcastIdx ? ' active' : '') + '" data-ep-idx="' + idx + '">' +
+        '<span class="ds-ep-wk">' + esc(episodeWeekLabel(item)) + '</span>' +
+        media +
         '<span class="ds-ep-title">' + esc(item.title || ("Week " + item.week + " Recap")) + '</span>' +
-        '<span class="ds-ep-dur">' + esc(item.durationLabel || "MP3") + '</span>' +
-      '</button>'
-    ).join("");
+        (itemVideo
+          ? '<span class="ds-ep-dur ds-ep-video-badge">&#9654; VIDEO</span>'
+          : '<span class="ds-ep-dur">' + esc(item.durationLabel || "MP3") + '</span>') +
+      '</button>';
+    }).join("");
 
-    mount.innerHTML =
+    const videoSrc = resolveEpisodeVideo(ep);
+    const posterSrc = resolveEpisodePoster(ep);
+    const eyebrow = 'THE NUTCAST · ' + (ep.label ? esc(ep.label) : 'WEEK ' + esc(ep.week)) + ' · ' + esc(ep.season || "2026");
+    const epTitle = esc(ep.title || ("Week " + ep.week + " Recap"));
+
+    let stageHtml;
+    if (videoSrc) {
+      // Video episode: 16:9 HTML5 player is the hero.
+      stageHtml =
+        '<article class="ds-card ds-nutcast-stage-card ds-nc-video-card" style="padding:0;overflow:hidden;margin-bottom:16px">' +
+          '<div class="ds-nc-video-frame">' +
+            '<video class="ds-nc-video" id="dsNutcastVideo" controls playsinline webkit-playsinline preload="metadata"' +
+              (posterSrc ? ' poster="' + esc(posterSrc) + '"' : '') +
+              ' aria-label="' + epTitle + '">' +
+              '<source src="' + esc(videoSrc) + '" type="video/mp4">' +
+              'Your browser does not support video playback.' +
+            '</video>' +
+          '</div>' +
+          '<div class="ds-nc-stage-bar ds-nc-video-bar">' +
+            '<div class="ds-nc-stage-top">' +
+              '<div class="ds-nc-video-meta">' +
+                '<div class="ds-nc-video-eyebrow-row">' +
+                  '<span class="ds-eyebrow" style="margin:0">' + eyebrow + '</span>' +
+                  '<span class="ds-nc-video-chip">&#9654; VIDEO</span>' +
+                  (ep.placeholder ? '<span class="ds-nc-video-chip placeholder">PLACEHOLDER CLIP</span>' : '') +
+                '</div>' +
+                '<h3 class="ds-serif" style="margin:4px 0 0;font-size:22px;color:#fff">' + epTitle + '</h3>' +
+                (ep.synopsis ? '<p class="ds-nc-video-synopsis">' + esc(ep.synopsis) + '</p>' : '') +
+              '</div>' +
+              '<div class="ds-nc-video-actions">' +
+                (audioSrc ? '<button type="button" class="ds-nc-audio-link" id="dsNutcastAudioOnlyBtn" aria-expanded="false" aria-controls="dsNutcastAudioOnly">&#127911; Listen to audio only</button>' : '') +
+              '</div>' +
+            '</div>' +
+            (audioSrc
+              ? '<div class="ds-nc-audio-only" id="dsNutcastAudioOnly" hidden>' +
+                  '<audio controls preload="none" src="' + esc(audioSrc) + '" aria-label="Audio-only version"></audio>' +
+                '</div>'
+              : '') +
+          '</div>' +
+        '</article>';
+    } else {
+      stageHtml =
       '<article class="ds-card ds-nutcast-stage-card" style="padding:0;overflow:hidden;margin-bottom:16px">' +
         '<div class="ds-nc-hero-banner">' +
           '<picture>' +
@@ -1295,6 +1366,11 @@
             '<span id="dsNutcastPageTime" style="font-size:12px;color:var(--ds-slate);white-space:nowrap;min-width:74px;text-align:right">0:00 / ' + esc(ep.durationLabel || "MP3") + '</span>' +
           '</div>' +
         '</div>' +
+      '</article>';
+    }
+
+    mount.innerHTML =
+      stageHtml +
       '</article>' +
       '<div class="ds-grid-2" style="margin-bottom:16px">' +
         '<article class="ds-card">' +
@@ -1310,12 +1386,43 @@
     // Wire episode switcher
     mount.querySelectorAll(".ds-ep-row[data-ep-idx]").forEach(btn => {
       btn.addEventListener("click", () => {
-        selectedNutcastIdx = Number(btn.getAttribute("data-ep-idx") || 0);
+        const nextIdx = Number(btn.getAttribute("data-ep-idx") || 0);
+        if (nextIdx === selectedNutcastIdx) return;
+        selectedNutcastIdx = nextIdx;
+        if (nutcastPageAudioEl) { try { nutcastPageAudioEl.pause(); } catch (_) {} }
         renderNutcastPage();
         const pBtn = document.getElementById("dsNutcastPagePlayBtn");
         if (pBtn) pBtn.click();
+        const vid = document.getElementById("dsNutcastVideo");
+        if (vid) {
+          const card = vid.closest(".ds-nutcast-stage-card");
+          if (card && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       });
     });
+
+    // Video episode: "Listen to audio only" reveals the MP3 player; keep the two from overlapping.
+    const audioOnlyBtn = document.getElementById("dsNutcastAudioOnlyBtn");
+    const audioOnlyBox = document.getElementById("dsNutcastAudioOnly");
+    const videoEl = document.getElementById("dsNutcastVideo");
+    if (audioOnlyBtn && audioOnlyBox) {
+      const audioOnlyEl = audioOnlyBox.querySelector("audio");
+      audioOnlyBtn.addEventListener("click", () => {
+        const open = audioOnlyBox.hidden;
+        audioOnlyBox.hidden = !open;
+        audioOnlyBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        audioOnlyBtn.innerHTML = open ? "&#127911; Hide audio player" : "&#127911; Listen to audio only";
+        if (open) {
+          if (videoEl) { try { videoEl.pause(); } catch (_) {} }
+          if (audioOnlyEl) { const pr = audioOnlyEl.play(); if (pr && pr.catch) pr.catch(() => {}); }
+        } else if (audioOnlyEl) {
+          try { audioOnlyEl.pause(); } catch (_) {}
+        }
+      });
+      if (videoEl && audioOnlyEl) {
+        videoEl.addEventListener("play", () => { try { audioOnlyEl.pause(); } catch (_) {} });
+      }
+    }
 
     // Wire page audio player
     const playBtn = document.getElementById("dsNutcastPagePlayBtn");

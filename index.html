@@ -1792,6 +1792,13 @@
     border-radius:var(--radius-sm); padding:16px 18px;
   }
   .nutcast-archive-grid{display:flex; flex-direction:column; gap:14px;}
+  /* Optional per-episode video (manifest "video"/"poster" fields) */
+  .nutcast-video-frame{position:relative; width:100%; aspect-ratio:16/9; margin-top:14px; background:#05070c; border:1px solid var(--line); border-radius:var(--radius-sm, 8px); overflow:hidden;}
+  .nutcast-video{display:block; width:100%; height:100%; object-fit:contain; background:#000;}
+  .nutcast-video-badge{display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:10px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#0b0f17; background:var(--gold, #d4a843); vertical-align:middle;}
+  .nutcast-audio-only{margin-top:10px;}
+  .nutcast-audio-only summary{cursor:pointer; font-size:12.5px; color:var(--chalk-dim); text-decoration:underline; text-underline-offset:3px;}
+  .nutcast-audio-only summary:hover{color:var(--gold-bright, #facc15);}
   .nutcast-archive-item{
     background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px;
   }
@@ -10154,21 +10161,37 @@ window.isRecapDataReady = isRecapDataReady;
 // Week 1's recap has published) -- both render spots fall back to a friendly "coming soon". ----
 let NUTCAST_MANIFEST = null;
 
+// Optional per-episode video: manifest entries may carry "video" and "poster" paths
+// relative to recaps/ (e.g. "video/2026-wk17-preview.mp4"). No video = audio player as before.
+function nutcastRecapAsset(p){
+  if(!p || typeof p !== "string") return "";
+  if(/^https?:/i.test(p)) return throneEscAttr(p);
+  return throneEscAttr(/^recaps\//i.test(p) ? p : "recaps/" + p.replace(/^\/+/, ""));
+}
+
 function nutcastEpisodeHtml(ep){
-  const audioSrc = "recaps/" + throneEscAttr(ep.audioFile || "");
+  const audioSrc = ep.audioFile ? "recaps/" + throneEscAttr(ep.audioFile) : "";
+  const videoSrc = nutcastRecapAsset(ep.video);
+  const posterSrc = nutcastRecapAsset(ep.poster);
   const title = throneEscAttr(ep.title || ("Week " + ep.week + " Recap"));
   const synopsis = ep.synopsis ? throneEscAttr(ep.synopsis) : "";
   const transcriptId = "nutcastTranscript-" + ep.season + "-" + ep.week;
   return '<div class="nutcast-player">' +
       '<div class="nutcast-player-top">' +
-        '<button type="button" class="nutcast-play-btn"><span class="tri">&#9654;</span> Play</button>' +
+        (videoSrc ? '' : '<button type="button" class="nutcast-play-btn"><span class="tri">&#9654;</span> Play</button>') +
         '<div class="nutcast-meta">' +
-          '<div class="nutcast-week-tag">' + throneEscAttr(ep.season) + ' &middot; Week ' + ep.week + '</div>' +
+          '<div class="nutcast-week-tag">' + throneEscAttr(ep.season) + ' &middot; ' + (ep.label ? throneEscAttr(ep.label) : 'Week ' + ep.week) +
+            (videoSrc ? ' <span class="nutcast-video-badge">&#9654; Video</span>' : '') + '</div>' +
           '<div class="nutcast-episode-title">' + title + '</div>' +
           (synopsis ? '<div class="nutcast-teaser">' + synopsis + '</div>' : '') +
         '</div>' +
       '</div>' +
-      '<audio class="nutcast-audio" controls preload="none" src="' + audioSrc + '"></audio>' +
+      (videoSrc
+        ? '<div class="nutcast-video-frame"><video class="nutcast-video" controls playsinline webkit-playsinline preload="metadata"' +
+            (posterSrc ? ' poster="' + posterSrc + '"' : '') + ' aria-label="' + title + '">' +
+            '<source src="' + videoSrc + '" type="video/mp4">Your browser does not support video playback.</video></div>' +
+          (audioSrc ? '<details class="nutcast-audio-only"><summary>Listen to audio only</summary><audio class="nutcast-audio" controls preload="none" src="' + audioSrc + '"></audio></details>' : '')
+        : (audioSrc ? '<audio class="nutcast-audio" controls preload="none" src="' + audioSrc + '"></audio>' : '')) +
       (ep.script ? (
         '<button type="button" class="nutcast-transcript-toggle" data-target="' + transcriptId + '">Show transcript</button>' +
         '<div class="nutcast-transcript" id="' + transcriptId + '">' + throneEscAttr(ep.script) + '</div>'

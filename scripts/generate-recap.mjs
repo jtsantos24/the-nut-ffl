@@ -293,7 +293,10 @@ async function main() {
       log("Auto-detected target week:", week, "(current NFL week per Sleeper is", state.week, ")");
     }
 
-    const existing = manifest.find((e) => String(e.season) === SEASON && Number(e.week) === week);
+    // Preview entries (kind: "preview", e.g. a Week 17 Preview video) share the week number
+    // but are not the week's recap episode, so they never block or get replaced by it.
+    const isSameEpisode = (e) => String(e.season) === SEASON && Number(e.week) === week && e.kind !== "preview";
+    const existing = manifest.find(isSameEpisode);
     if (existing && !FORCE) {
       log(`Week ${week} already has a Nutcast episode and RECAP_FORCE is not set -- nothing to do.`);
       return;
@@ -333,7 +336,15 @@ async function main() {
     await fs.writeFile(path.join(RECAPS_DIR, audioFile), audioBuffer);
     log("Audio written:", audioFile, `(${(audioBuffer.length / 1024 / 1024).toFixed(2)} MB)`);
 
+    // Keep optional fields added by hand (e.g. video, poster) when a week is force-regenerated.
+    const preserved = {};
+    if (existing) {
+      for (const [k, v] of Object.entries(existing)) {
+        if (!["season", "week", "title", "synopsis", "script", "audioFile", "publishedAt", "powerRankOrder"].includes(k)) preserved[k] = v;
+      }
+    }
     const entry = {
+      ...preserved,
       season: SEASON,
       week,
       title,
@@ -343,7 +354,7 @@ async function main() {
       publishedAt: new Date().toISOString(),
       powerRankOrder: facts.powerRankingsNow.map((p) => p.rosterId),
     };
-    const nextManifest = manifest.filter((e) => !(String(e.season) === SEASON && Number(e.week) === week));
+    const nextManifest = manifest.filter((e) => !isSameEpisode(e));
     nextManifest.push(entry);
     await writeManifest(nextManifest);
     log(`Done. recaps/manifest.json updated for ${SEASON} Week ${week}.`);
