@@ -31,14 +31,15 @@
 #raRoot .ra-sortlabel{display:flex;align-items:center;gap:8px;color:var(--slate);font-size:13px;margin-left:auto}
 #raRoot select{min-height:44px;background:#101724;border:1px solid #71809a;border-radius:9px;padding:0 10px;color:var(--ink);font-size:13px;font-weight:600;max-width:100%}
 #raRoot .ra-table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left;background:transparent}
-#raRoot .c-rank{width:6%}
-#raRoot .c-team{width:21.5%}
-#raRoot .c-main{width:8%}
-#raRoot .c-diff{width:15.5%}
-#raRoot .c-secondary{width:8%}
+#raRoot .c-rank{width:5.5%}
+#raRoot .c-team{width:18.5%}
+#raRoot .c-weighted{width:9%}
+#raRoot .c-main{width:7.5%}
+#raRoot .c-diff{width:13%}
+#raRoot .c-secondary{width:7.2%}
 #raRoot .c-off{width:7%}
-#raRoot .c-idp{width:6.5%}
-#raRoot .c-extremes{width:14.25%}
+#raRoot .c-idp{width:5.8%}
+#raRoot .c-extremes{width:13.25%}
 #raRoot .ra-table th,#raRoot .ra-table td{padding:9px 6px;border:0;border-bottom:1px solid var(--line);vertical-align:middle;background:transparent;color:var(--ink);text-align:left;letter-spacing:0;font-size:13px;line-height:1.3;white-space:normal}
 #raRoot .ra-table thead th{padding-top:0;padding-bottom:4px;color:var(--muted);font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.04em}
 #raRoot .ra-sort{display:inline-flex;align-items:center;min-height:44px;min-width:44px;border:0;background:none;color:inherit;font-size:inherit;font-weight:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;line-height:1.2}
@@ -94,7 +95,8 @@
  #raRoot .ra-table tbody tr,#raRoot .ra-table tbody tr:hover{
    display:grid;grid-template-columns:repeat(12,minmax(0,1fr));min-width:0;
    grid-template-areas:
-     "rank team team team team team team team team main main main"
+     "rank team team team team team team team team team team team"
+     "main main main main main main weighted weighted weighted weighted weighted weighted"
      "diff diff diff diff diff diff diff diff diff diff diff diff"
      "secondary secondary secondary secondary off off off off idp idp idp idp"
      "youngest youngest youngest youngest youngest youngest oldest oldest oldest oldest oldest oldest";
@@ -103,8 +105,12 @@
  #raRoot .ra-table tbody td,#raRoot .ra-table tbody th{padding:0;border:0;min-width:0}
  #raRoot .ra-table .ra-rank{grid-area:rank;align-self:center;font-size:17px}
  #raRoot .ra-table .ra-team{grid-area:team}
- #raRoot .ra-table .ra-main{grid-area:main;text-align:right;align-self:center}
- #raRoot .ra-main .ra-mobilelabel{font-size:11px}
+ #raRoot .ra-table .ra-main{grid-area:main;margin-right:5px}
+ #raRoot .ra-table .ra-weighted{grid-area:weighted;margin-left:5px}
+ #raRoot .ra-table .ra-main,#raRoot .ra-table .ra-weighted{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:9px;text-align:left}
+ #raRoot .ra-main .ra-mobilelabel{order:-1}
+ #raRoot .ra-main .ra-mobilelabel,#raRoot .ra-weighted .ra-mobilelabel{font-size:11.5px}
+ #raRoot .ra-table .ra-weighted b{font-size:23px}
  #raRoot .ra-diff{grid-area:diff}
  #raRoot .ra-secondary{grid-area:secondary}
  #raRoot .ra-offense{grid-area:off}
@@ -161,3 +167,14 @@
 #raRoot .ra-retry{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:100px;margin-top:14px;padding:8px 18px;border:1px solid var(--gold);border-radius:9px;background:var(--gold);color:#101724;font-size:14px;font-weight:700}
 #raRoot .ra-table tbody tr.ra-highlighted,#raRoot .ra-table tbody tr.ra-highlighted:hover{background:#302a19;outline:2px solid var(--gold);outline-offset:-2px;scroll-margin-top:100px;scroll-margin-bottom:100px}
 #raRoot .ra-selected{color:#f6dc9b;background:#302a19;border-color:#e8c978}
+
+#raRoot .ra-explain{display:flex;flex-wrap:wrap;gap:5px 20px;margin-bottom:12px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--slate);font-size:13px;line-height:1.45}
+#raRoot .ra-explain b{color:var(--ink);font-weight:650}
+#raRoot .ra-wvalue{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 7px}
+#raRoot .ra-table .ra-weighted b{font:700 21px/1.1 Fraunces,Georgia,serif;color:#fff}
+#raRoot .ra-wrank{font-size:12px;font-weight:600;color:var(--gold);white-space:nowrap}
+@media(max-width:1180px){#raRoot .ra-table .ra-weighted b{font-size:23px}}
+@media(min-width:1181px){
+ #raRoot .ra-wvalue{flex-direction:column;align-items:flex-start;gap:3px}
+ #raRoot .ra-diffinner{padding-right:10px;gap:6px}
+}

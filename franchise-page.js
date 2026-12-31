@@ -754,6 +754,12 @@
     }
   }
 
+  // Both views read the same Trade Value-weighted age and rank from the franchise model.
+  function weightedAge(M, rid) {
+    const r = M.teams[rid] && M.teams[rid].rv;
+    return r && r.ready ? r : null;
+  }
+
   function renderRosterAgeContent(M, root) {
     let html;
     const A = M && M.rosterAge;
@@ -771,8 +777,14 @@
         let cmp = 0;
         if (raSort.key === "name") cmp = a.name.localeCompare(b.name);
         else {
-          const av = raSort.key === "rank" ? a.ranks[key] : a[raSort.key].avg;
-          const bv = raSort.key === "rank" ? b.ranks[key] : b[raSort.key].avg;
+          const value = t => {
+            if (raSort.key === "weighted") {
+              const w = weightedAge(M, t.rid);
+              return w ? w.youngRank : null;
+            }
+            return raSort.key === "rank" ? t.ranks[key] : t[raSort.key].avg;
+          };
+          const av = value(a), bv = value(b);
           if (av == null && bv != null) return 1;
           if (bv == null && av != null) return -1;
           if (av != null && bv != null) cmp = av - bv;
@@ -805,6 +817,8 @@
 
       const rows = sorted.map(t => {
         const v = t[key].avg;
+        const w = weightedAge(M, t.rid);
+        const wTied = w && M.ids.filter(id => M.teams[id].rv.youngRank === w.youngRank).length > 1;
         const d = v != null && L.avg != null ? v - L.avg : null;
         const width = d == null ? 0 : Math.abs(d) / scale * 50;
         const rankBadge = isYoung(t) ? '<span class="ra-badge ra-young">Youngest</span>' : isOld(t) ? '<span class="ra-badge ra-old">Oldest</span>' : '';
@@ -814,7 +828,10 @@
         return '<tr role="row" data-roster="' + t.rid + '"' + (highlighted ? ' class="ra-highlighted" aria-current="true" tabindex="-1"' : '') + '>' +
           '<td role="cell" class="ra-rank">' + (t.ranks[key] == null ? "—" : (t.ties[key] ? "=" : "") + t.ranks[key]) + '</td>' +
           '<th role="rowheader" scope="row" class="ra-team"><a href="' + esc(teamUrl(t.rid)) + '" data-ra-team="' + t.rid + '"><img src="' + av(t.avatar) + '" alt="" loading="lazy"><span class="ra-teamcopy"><span class="ra-name">' + esc(t.name) + '</span><span class="ra-meta">' + badge + '<span>' + t[key].count + ' players' + (t[key].missing ? ' · ' + t[key].missing + ' excluded' : '') + '</span></span></span></a></th>' +
-          '<td role="cell" class="ra-main"><b>' + fmt1(v) + '</b><small class="ra-mobilelabel">' + modeName + '</small></td>' +
+          '<td role="cell" class="ra-main"><b>' + fmt1(v) + '</b><small class="ra-mobilelabel">' + modeName + ' avg</small></td>' +
+          '<td role="cell" class="ra-weighted"><small class="ra-mobilelabel">Value-weighted</small><span class="ra-wvalue"><b>' + (w ? fmt1(w.wage) : "—") + '</b><small class="ra-wrank">' +
+            (w ? (wTied ? "=#" : "#") + w.youngRank : (S.loaded ? "Unavailable" : "Loading…")) +
+            '</small></span></td>' +
           '<td role="cell" class="ra-diff"><div class="ra-diffinner" role="img" aria-label="' + esc(desc) + '" title="' + esc(desc) + '"><span class="ra-track"><i class="' + (d != null && d < 0 ? 'ra-younger' : 'ra-older') + '" style="' + (d != null && d < 0 ? 'right:50%;' : 'left:50%;') + 'width:' + width.toFixed(2) + '%"></i></span><span class="ra-delta">' + raDiff(d) + '</span></div></td>' +
           '<td role="cell" class="ra-secondary"><small class="ra-mobilelabel">' + secondaryName + '</small><b>' + fmt1(t[secondary].avg) + '</b></td>' +
           '<td role="cell" class="ra-offense"><small class="ra-mobilelabel">Offense</small><b>' + fmt1(t.offense.avg) + '</b></td>' +
@@ -827,6 +844,8 @@
       const options = [
         ["rank:asc", "Youngest → oldest"],
         ["rank:desc", "Oldest → youngest"],
+        ["weighted:asc", "Value-weighted: youngest first"],
+        ["weighted:desc", "Value-weighted: oldest first"],
         [secondary + ":asc", secondaryName + ": youngest first"],
         [secondary + ":desc", secondaryName + ": oldest first"],
         ["offense:asc", "Offense: youngest first"],
@@ -847,10 +866,11 @@
           '<div class="ra-stat"><span class="ra-label ra-c-old">Oldest team</span><b>' + fmt1(oldest ? oldest[key].avg : null) + ' <small>years</small></b><span class="ra-sub">' + (oldest ? esc(oldest.name) + (oldest.ties[key] ? ' (tied)' : '') : '—') + '</span></div>' +
         '</div></section>' +
         '<section class="ra-panel ra-board" aria-label="' + modeName + ' age rankings">' +
+        '<p class="ra-explain"><span><b>Avg. age:</b> straight average; ' + (key === "full" ? 'every rostered player counts equally.' : 'every starter counts equally.') + '</span> <span><b>Value-weighted:</b> weighted by Trade Value, so stars count more.' + (key === "starters" ? ' Always uses the full roster.' : '') + '</span></p>' +
         '<div class="ra-toolbar"><div class="ra-legend"><span><i class="ra-sw-young"></i>Younger<span class="ra-desktop-inline"> than league avg.</span></span><span><i class="ra-sw-old"></i>Older<span class="ra-desktop-inline"> than league avg.</span></span><span class="ra-centerkey"><i></i>Center: ' + fmt1(L.avg) + '</span></div>' +
         '<label class="ra-sortlabel"><span>Sort</span><select id="raSort">' + options.map(o => '<option value="' + o[0] + '"' + (o[0] === selected ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label></div>' +
-        '<table class="ra-table" role="table"><caption class="ra-sr">Average player age by franchise, ' + modeName + '</caption><colgroup><col class="c-rank"><col class="c-team"><col class="c-main"><col class="c-diff"><col class="c-secondary"><col class="c-off"><col class="c-idp"><col class="c-extremes"><col class="c-extremes"></colgroup>' +
-        '<thead role="rowgroup"><tr role="row">' + sortHead("rank", '<span aria-hidden="true">#</span><span class="ra-sr">Rank</span>', "ra-rank") + sortHead("name", "Franchise", "ra-team") + sortHead(key === "full" ? "full" : "starters", "Avg. age", "ra-main") +
+        '<table class="ra-table" role="table"><caption class="ra-sr">Average player age by franchise, ' + modeName + '</caption><colgroup><col class="c-rank"><col class="c-team"><col class="c-main"><col class="c-weighted"><col class="c-diff"><col class="c-secondary"><col class="c-off"><col class="c-idp"><col class="c-extremes"><col class="c-extremes"></colgroup>' +
+        '<thead role="rowgroup"><tr role="row">' + sortHead("rank", '<span aria-hidden="true">#</span><span class="ra-sr">Rank</span>', "ra-rank") + sortHead("name", "Franchise", "ra-team") + sortHead(key === "full" ? "full" : "starters", "Avg. age", "ra-main") + sortHead("weighted", "Value-weighted", "ra-weighted") +
         '<th scope="col" role="columnheader" class="ra-diff">vs. league avg.</th>' + sortHead(secondary, secondaryName, "ra-secondary") + sortHead("offense", "Offense", "ra-offense") + sortHead("idp", "IDP", "ra-idp") +
         '<th scope="col" role="columnheader" class="ra-youngest">Youngest player</th><th scope="col" role="columnheader" class="ra-oldest">Oldest player</th></tr></thead>' +
         '<tbody role="rowgroup">' + rows + '</tbody></table>' +
@@ -859,7 +879,8 @@
         '<p>Age is calculated in years from Sleeper’s birth date as of ' + esc(dateText) + '. If there is no valid birth date, Sleeper’s age field is used. Players with neither, such as team defenses, are excluded rather than counted as zero. ' +
         (L.missing ? L.missing + ' player' + (L.missing === 1 ? ' is' : 's are') + ' currently excluded from this view. ' : 'No players are currently excluded from this view. ') + '</p>' +
         '<p>The league average is the average age of all counted players across the league in the selected view. Rankings use exact ages, so teams that display the same rounded age can have different ranks. Only exact ties share a rank.</p>' +
-        '<p>Offense (QB, RB, WR, TE), IDP, and youngest and oldest players always refer to the full roster. This unweighted average differs from the Trade Value-weighted age on Franchise profiles.</p>' +
+        '<p>Offense (QB, RB, WR, TE), IDP, and youngest and oldest players always refer to the full roster. These are unweighted averages.</p>' +
+        '<p><b>Value-weighted</b> age uses the full roster in both views and is the same number shown in each Franchise profile’s Age profile box. Players with higher Trade Values have more influence. It uses Sleeper’s age field for each player. In every column, #1 is the youngest team.</p>' +
         (fallback.length ? '<p>' + fallback.length + ' team' + (fallback.length === 1 ? ' uses its' : 's use their') + ' most recent available lineup because no starters are set for the current week.</p>' : '') +
         '</div></details></section>';
     }
@@ -993,7 +1014,8 @@
       '<div class="topblock"><h3>Most valuable players</h3><ol class="toplist">' + tops + '</ol></div>' +
       '</div>' +
       '<div class="lineup">' + lineupBlock(t) + '</div>' +
-      '<div class="agebar"><div><span class="kl">Age profile</span><b>' + fmt1(r.wage) + ' <small>value-weighted age</small></b></div><p>' + ord(r.youngRank) + ' youngest of 12 · ' + youngWord + '. Weighted by each player’s Trade Value.</p></div>' +
+      '<div class="agebar"><div><span class="kl">Age profile:</span><div class="agepair"><b>' + fmt1(r.wage) + ' <small>value-weighted</small></b><span class="agesep" aria-hidden="true">·</span><b>' +
+        (M.rosterAge && M.rosterAge.ready && M.rosterAge.teams[t.rid] ? fmt1(M.rosterAge.teams[t.rid].full.avg) : "—") + ' <small>full-roster avg</small></b></div></div><p>Value-weighted: ' + ord(r.youngRank) + ' youngest of 12 · ' + youngWord + '. Weighted by each player’s Trade Value. The full-roster average counts every rostered player equally.</p></div>' +
       '</section>';
   }
 
