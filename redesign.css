@@ -2424,3 +2424,75 @@ body > .hero {
     line-height: 1.2;
   }
 }
+
+/* The NUT Hall: home Nutcast card when the latest episode has a video */
+.ds-hero-right.ds-home-video-card {
+  min-width: 0;
+  justify-content: center;
+}
+.ds-home-video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #05070c;
+  overflow: hidden;
+}
+.ds-home-video-frame video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #05070c;
+}
+.ds-home-video-body {
+  padding-top: 14px;
+}
+.ds-home-video-card .ds-nc-lbl {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ds-home-video-card .ds-nc-lbl {
+  letter-spacing: 0.1em;
+}
+.ds-home-audio-only {
+  margin-top: 0;
+}
+@media (max-width: 600px) {
+  .ds-home-video-body {
+    padding: 12px 14px 14px;
+    gap: 8px;
+  }
+  .ds-home-video-card .ds-nc-lbl {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ds-hero:has(.ds-home-video-card) .ds-hero-art {
+    flex: 1 1 auto;
+    min-height: 190px;
+  }
+}
+@media (max-width: 480px) {
+  .ds-home-video-card .ds-nc-foot {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .ds-home-video-card .ds-nc-audio-link {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .ds-home-video-card #dsHomeWatchLink {
+    padding: 7px 9px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 340px) {
+  .ds-home-video-card .ds-nc-foot {
+    flex-wrap: wrap;
+  }
+}

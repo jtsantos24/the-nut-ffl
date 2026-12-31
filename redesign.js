@@ -425,6 +425,7 @@
     const oldFranchiseLink = pageKey === "franchise" && (isOldFranchiseRoute(targetKey) || isOldFranchiseRoute(subOverride));
     if (oldFranchiseLink) subKey = "franchise-profile";
     currentPage = pageKey;
+    if (pageKey !== "home") pauseHomeVideoMedia(document.querySelector(".ds-home-video-card"));
 
     document.querySelectorAll(".ds-page").forEach(p => {
       p.classList.toggle("active", p.id === "ds-page-" + pageKey);
@@ -515,6 +516,7 @@
   function renderHomePage() {
     const mount = document.getElementById("dsHomeMount");
     if (!mount) return;
+    const prevHomeCard = mount.querySelector(".ds-home-video-card");
     const { rows } = computeAdvancedMetrics();
     const activeOwner = getActiveOwnerId();
     const activeRow = activeOwner ? (rows.find(r => r.team.ownerId === activeOwner) || null) : null;
@@ -581,6 +583,32 @@
             '</div>' +
           '</div>' +
         '</div>' +
+        (resolveEpisodeVideo(latestEp)
+        ? '<div class="ds-hero-right ds-home-video-card">' +
+          '<div class="ds-home-video-frame">' +
+            '<video id="dsHomeVideo" controls playsinline webkit-playsinline preload="metadata"' +
+              (resolveEpisodePoster(latestEp) ? ' poster="' + esc(resolveEpisodePoster(latestEp)) + '"' : '') +
+              ' aria-label="' + esc(latestEp.title || ("Week " + latestEp.week + " Recap")) + '">' +
+              '<source src="' + esc(resolveEpisodeVideo(latestEp)) + '" type="video/mp4">' +
+              'Your browser does not support video playback.' +
+            '</video>' +
+          '</div>' +
+          '<div class="ds-nc-body ds-home-video-body">' +
+            '<div class="ds-nc-lbl">' +
+              '<span>🎬 The Nutcast · Duke Callahan</span>' +
+              '<span class="live">● VIDEO · ' + (latestEp.kind === "preview" ? "PREVIEW" : ("WK " + esc(latestEp.week))) + '</span>' +
+            '</div>' +
+            '<h3 class="ds-nc-title">' + esc(latestEp.title || ("Week " + latestEp.week + " Recap")) + '</h3>' +
+            '<div class="ds-nc-foot">' +
+              '<button type="button" class="ds-nc-audio-link" id="dsHomeAudioOnlyBtn" aria-expanded="false" aria-controls="dsHomeAudioOnly">&#127911; Listen to audio only</button>' +
+              '<a class="ds-btn ghost" id="dsHomeWatchLink" href="#nutcast">Watch on the Nutcast page →</a>' +
+            '</div>' +
+            '<div class="ds-nc-audio-only ds-home-audio-only" id="dsHomeAudioOnly" hidden>' +
+              '<audio controls preload="none" src="' + esc(resolveEpisodeAudio(latestEp) || resolveEpisodeVideo(latestEp)) + '" aria-label="Listen to audio only"></audio>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+        : '' +
         '<div class="ds-hero-right">' +
           '<div class="ds-nc-art">' +
             '<picture>' +
@@ -603,7 +631,7 @@
               '<button type="button" class="ds-btn ghost" onclick="dsNavigate(\'nutcast\')">Full Archive &amp; Ledger →</button>' +
             '</div>' +
           '</div>' +
-        '</div>' +
+        '</div>') +
       '</section>' +
 
       '<div class="ds-grid-2">' +
@@ -712,8 +740,66 @@
         '</div>' +
       '</article>';
 
+    // Keep the home video (and its playback) across background refreshes of the home page.
+    const newHomeCard = mount.querySelector(".ds-home-video-card");
+    if (newHomeCard) {
+      const html = newHomeCard.outerHTML;
+      if (prevHomeCard && prevHomeCard._homeVideoHtml === html) {
+        newHomeCard.replaceWith(prevHomeCard);
+      } else {
+        newHomeCard._homeVideoHtml = html;
+        pauseHomeVideoMedia(prevHomeCard);
+        if (homeAudioEl) { try { homeAudioEl.pause(); } catch (_) {} }
+        wireHomeVideoPlayer();
+      }
+    } else {
+      pauseHomeVideoMedia(prevHomeCard);
+    }
+
     // Wire Home Nutcast audio player to real MP3
     wireHomeAudioPlayer(latestEp);
+  }
+
+  function pauseHomeVideoMedia(card) {
+    if (!card) return;
+    card.querySelectorAll("video, audio").forEach(el => { try { el.pause(); } catch (_) {} });
+  }
+
+  function wireHomeVideoPlayer() {
+    const video = document.getElementById("dsHomeVideo");
+    const btn = document.getElementById("dsHomeAudioOnlyBtn");
+    const box = document.getElementById("dsHomeAudioOnly");
+    const link = document.getElementById("dsHomeWatchLink");
+    const audio = box ? box.querySelector("audio") : null;
+
+    if (btn && box && audio) {
+      btn.addEventListener("click", () => {
+        const open = box.hidden;
+        box.hidden = !open;
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+        btn.innerHTML = open ? "&#127911; Hide audio player" : "&#127911; Listen to audio only";
+        if (open) {
+          if (video) { try { video.pause(); } catch (_) {} }
+          const pr = audio.play();
+          if (pr && pr.catch) pr.catch(() => {});
+        } else {
+          try { audio.pause(); } catch (_) {}
+        }
+      });
+      if (video) video.addEventListener("play", () => { try { audio.pause(); } catch (_) {} });
+    }
+    if (link) {
+      link.addEventListener("click", e => {
+        e.preventDefault();
+        pauseHomeVideoMedia(document.querySelector(".ds-home-video-card"));
+        if (selectedNutcastIdx !== 0) {
+          selectedNutcastIdx = 0;
+          if (nutcastPageAudioEl) { try { nutcastPageAudioEl.pause(); } catch (_) {} }
+          renderNutcastPage();
+        }
+        navigate("nutcast", "nutcast-main");
+      });
+    }
   }
 
   function wireHomeAudioPlayer(ep) {
