@@ -2246,3 +2246,316 @@ body > .hero {
 @media (max-width: 480px) {
   .tv-row4 { grid-template-columns: minmax(0, 1fr) 70px 54px 62px; gap: 5px; }
 }
+
+
+/* Nutcast video player (optional per-episode "video" / "poster" manifest fields) */
+.ds-nc-video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #05070c;
+  border-bottom: 1px solid var(--ds-line);
+}
+.ds-nc-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.ds-nc-video-meta {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.ds-nc-video-eyebrow-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ds-nc-video-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #0b0f17;
+  background: linear-gradient(180deg, #facc15, #d4a843);
+  white-space: nowrap;
+}
+.ds-nc-video-chip.placeholder {
+  color: var(--ds-gold-hi);
+  background: var(--ds-gold-bg);
+  border: 1px solid rgba(212, 168, 67, 0.45);
+}
+.ds-nc-video-synopsis {
+  margin: 8px 0 0;
+  color: var(--ds-slate);
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 760px;
+}
+.ds-nc-video-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.ds-nc-audio-link {
+  background: none;
+  border: none;
+  padding: 6px 0;
+  min-height: 36px;
+  color: var(--ds-slate);
+  font: inherit;
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ds-nc-audio-link:hover {
+  color: var(--ds-gold-hi);
+}
+.ds-nc-audio-only {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #0f1521;
+  border: 1px solid #243147;
+  border-radius: 10px;
+}
+.ds-nc-audio-only[hidden] {
+  display: none;
+}
+.ds-nc-audio-only audio {
+  display: block;
+  width: 100%;
+  height: 40px;
+}
+.ds-ep-row.has-video {
+  grid-template-columns: 54px 64px minmax(0, 1fr) auto;
+}
+.ds-ep-thumb {
+  position: relative;
+  display: block;
+  width: 64px;
+  aspect-ratio: 16 / 9;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #0a0e16;
+  border: 1px solid #243147;
+}
+.ds-ep-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ds-ep-thumb-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  background: rgba(5, 7, 12, 0.28);
+}
+.ds-ep-video-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #0b0f17;
+  background: linear-gradient(180deg, #facc15, #d4a843);
+  white-space: nowrap;
+}
+.ds-ep-wk {
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .ds-ep-row.has-video {
+    grid-template-columns: 58px 56px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .ds-ep-thumb {
+    width: 56px;
+  }
+  .ds-nc-video-bar {
+    padding: 14px 14px 16px;
+  }
+  .ds-nc-video-bar h3 {
+    font-size: 19px !important;
+  }
+}
+
+/* Desktop: video left, episode details right, so the hero and the archive fit on one screen */
+@media (min-width: 1024px) {
+  .ds-nc-video-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr);
+    align-items: stretch;
+  }
+  .ds-nc-video-frame {
+    border-bottom: 0;
+    border-right: 1px solid var(--ds-line);
+  }
+  .ds-nc-video-card .ds-nc-video-bar {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 22px 24px;
+  }
+  .ds-nc-video-card .ds-nc-stage-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .ds-nc-video-card .ds-nc-video-meta {
+    flex: 0 0 auto;
+  }
+  .ds-nc-video-card h3 {
+    font-size: 24px !important;
+    line-height: 1.2;
+  }
+}
+
+/* The NUT Hall: home Nutcast card when the latest episode has a video */
+.ds-hero-right.ds-home-video-card {
+  min-width: 0;
+  justify-content: center;
+}
+.ds-home-video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #05070c;
+  overflow: hidden;
+}
+.ds-home-video-frame video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #05070c;
+}
+.ds-home-video-body {
+  padding-top: 14px;
+}
+.ds-home-video-card .ds-nc-lbl {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ds-home-video-card .ds-nc-lbl {
+  letter-spacing: 0.1em;
+}
+.ds-home-audio-only {
+  margin-top: 0;
+}
+@media (max-width: 600px) {
+  .ds-home-video-body {
+    padding: 12px 14px 14px;
+    gap: 8px;
+  }
+  .ds-home-video-card .ds-nc-lbl {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ds-hero:has(.ds-home-video-card) .ds-hero-art {
+    flex: 1 1 auto;
+    min-height: 190px;
+  }
+}
+@media (max-width: 480px) {
+  .ds-home-video-card .ds-nc-foot {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .ds-home-video-card .ds-nc-audio-link {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .ds-home-video-card #dsHomeWatchLink {
+    padding: 7px 9px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 340px) {
+  .ds-home-video-card .ds-nc-foot {
+    flex-wrap: wrap;
+  }
+}
+
+/* Nutcast media accessibility and video fallback */
+.ds-nc-audio-link,
+#dsHomeWatchLink,
+.nutcast-archive-link,
+.nutcast-audio-only summary {
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.ds-nc-audio-link {
+  display: inline-flex;
+  align-items: center;
+}
+#dsHomeWatchLink,
+.nutcast-media.nutcast-home-has-video .nutcast-archive-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.nutcast-audio-only summary {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.ds-nc-audio-only audio,
+.nutcast-player .nutcast-audio,
+.nutcast-media.nutcast-home-has-video .nutcast-audio {
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+video.nut-video-failed {
+  display: none !important;
+}
+.nut-video-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  background: #0b111d;
+  color: #f3f6fb;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Older audio episodes: accessible playback, download and seek controls */
+.ds-nutcast-stage-card #dsNutcastPagePlayBtn,
+.ds-nutcast-stage-card a.ds-btn[download] {
+  min-height: 44px;
+  min-width: 44px;
+  box-sizing: border-box;
+}
+#dsNutcastPageWave,
+#dsHomeWave,
+.ds-nc-controls .ds-bars {
+  height: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}

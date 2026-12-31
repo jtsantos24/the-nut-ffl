@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Inter:wght@400;500;600&family=Cinzel:wght@600;700;800&family=Luckiest+Guy&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="redesign.css">
+<link rel="stylesheet" href="redesign.css?v=20261231-nutcast-video">
 <link rel="stylesheet" href="power.css">
 <link rel="stylesheet" href="sportsbook.css">
 <link rel="stylesheet" href="bonus.css">
@@ -1792,6 +1792,23 @@
     border-radius:var(--radius-sm); padding:16px 18px;
   }
   .nutcast-archive-grid{display:flex; flex-direction:column; gap:14px;}
+  /* Optional per-episode video (manifest "video"/"poster" fields) */
+  .nutcast-video-frame{position:relative; width:100%; aspect-ratio:16/9; margin-top:14px; background:#05070c; border:1px solid var(--line); border-radius:var(--radius-sm, 8px); overflow:hidden;}
+  .nutcast-video{display:block; width:100%; height:100%; object-fit:contain; background:#000;}
+  .nutcast-video-badge{display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:10px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#0b0f17; background:var(--gold, #d4a843); vertical-align:middle;}
+  .nutcast-audio-only{margin-top:10px;}
+  .nutcast-audio-only summary{cursor:pointer; font-size:12.5px; color:var(--chalk-dim); text-decoration:underline; text-underline-offset:3px;}
+  .nutcast-audio-only summary:hover{color:var(--gold-bright, #facc15);}
+  /* Legacy home card: a video episode replaces the banner overlay with a normal card. */
+  .nutcast-media.nutcast-home-has-video{aspect-ratio:auto; max-width:100%;}
+  .nutcast-media.nutcast-home-has-video > picture{display:none;}
+  .nutcast-media.nutcast-home-has-video .nutcast-stage{position:relative; inset:auto; width:100%; height:auto; padding:12px; overflow:visible;}
+  .nutcast-media.nutcast-home-has-video .nutcast-video-frame{margin-top:0;}
+  .nutcast-home-video-info{padding:12px 2px 2px;}
+  .nutcast-home-video-actions{display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;}
+  .nutcast-media.nutcast-home-has-video .nutcast-audio-only{margin-top:0; flex:1 1 180px;}
+  .nutcast-media.nutcast-home-has-video .nutcast-archive-link{margin-top:0; font-size:12.5px; color:var(--gold-bright, #facc15);}
+  .nutcast-media.nutcast-home-has-video .nutcast-audio{width:100%; height:40px; margin-top:8px;}
   .nutcast-archive-item{
     background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px;
   }
@@ -1961,6 +1978,7 @@
   }
 
 </style>
+<script src="media-coordinator.js?v=20261231-nutcast-video"></script>
 </head>
 <body>
 
@@ -2174,7 +2192,7 @@
         <div>
           <div class="ds-eyebrow">Weekly Broadcast &amp; League Wire</div>
           <h2>The Nutcast &amp; Ledger</h2>
-          <p>Duke &ldquo;The Nutcracker&rdquo; Callahan audio broadcasts, weekly matchup recaps, league ledger, proposals, and live chat.</p>
+          <p id="nutcastPageIntro">Duke &ldquo;The Nutcracker&rdquo; Callahan audio broadcasts, weekly matchup recaps, league ledger, proposals, and live chat.</p>
         </div>
       </div>
       <div class="ds-subtabs">
@@ -2635,7 +2653,7 @@
   <div class="section" id="section-nutcast">
     <div class="panel nutcast-panel">
       <h2 class="panel-title"><span class="nutcast-title-badge">🎙️</span> The Nutcast &mdash; Duke &ldquo;The Nutcracker&rdquo; Callahan Weekly Recap Show</h2>
-      <p class="panel-sub">An AI-generated audio recap, hosted by our own announcer, drops after every week's Monday night games wrap up &mdash; matchup results, the closest game, the biggest blowout, upsets against the spread, standout and disappointing performances, FAAB betting results, and any movement in the standings or Power Rankings.</p>
+      <p class="panel-sub" id="nutcastArchiveIntro">An AI-generated audio recap, hosted by our own announcer, drops after every week's Monday night games wrap up &mdash; matchup results, the closest game, the biggest blowout, upsets against the spread, standout and disappointing performances, FAAB betting results, and any movement in the standings or Power Rankings.</p>
       <div id="nutcastArchiveBody"><p class="nutcast-loading">Loading episode archive&hellip;</p></div>
     </div>
   </div>
@@ -9721,7 +9739,9 @@ function genAnnouncementItems(){
   if(LATEST_AUDIO_RECAP && LATEST_AUDIO_RECAP.week){
     const open = LATEST_AUDIO_RECAP.url ? ('<a href="' + LATEST_AUDIO_RECAP.url + '" target="_blank" rel="noopener" style="color:inherit;">') : '<span>';
     const close = LATEST_AUDIO_RECAP.url ? '</a>' : '</span>';
-    items.push({id: "audio:" + LATEST_AUDIO_RECAP.week, cat: "audio", ts: Date.now() - 1, priority: 24, html: '<span class="tk-badge tk-badge-audio">🎧 Audio Recap</span>' + open + 'Week ' + LATEST_AUDIO_RECAP.week + ' audio recap is up' + close});
+    const latestEp = (typeof NUTCAST_MANIFEST !== "undefined" && Array.isArray(NUTCAST_MANIFEST) && NUTCAST_MANIFEST[0]) ? NUTCAST_MANIFEST[0] : null;
+    const isVideo = !!(latestEp && nutcastRecapAsset(latestEp.video));
+    items.push({id: (isVideo ? "video:" : "audio:") + LATEST_AUDIO_RECAP.week, cat: "audio", ts: Date.now() - 1, priority: 24, html: '<span class="tk-badge tk-badge-audio">' + (isVideo ? '🎬 Video Recap' : '🎧 Audio Recap') + '</span>' + open + 'Week ' + LATEST_AUDIO_RECAP.week + (isVideo ? ' video recap is up' : ' audio recap is up') + close});
   }
   return items;
 }
@@ -10154,21 +10174,37 @@ window.isRecapDataReady = isRecapDataReady;
 // Week 1's recap has published) -- both render spots fall back to a friendly "coming soon". ----
 let NUTCAST_MANIFEST = null;
 
+// Optional per-episode video: manifest entries may carry "video" and "poster" paths
+// relative to recaps/ (e.g. "video/2026-wk17-preview.mp4"). No video = audio player as before.
+function nutcastRecapAsset(p){
+  if(!p || typeof p !== "string") return "";
+  if(/^https?:/i.test(p)) return throneEscAttr(p);
+  return throneEscAttr(/^recaps\//i.test(p) ? p : "recaps/" + p.replace(/^\/+/, ""));
+}
+
 function nutcastEpisodeHtml(ep){
-  const audioSrc = "recaps/" + throneEscAttr(ep.audioFile || "");
+  const audioSrc = ep.audioFile ? "recaps/" + throneEscAttr(ep.audioFile) : "";
+  const videoSrc = nutcastRecapAsset(ep.video);
+  const posterSrc = nutcastRecapAsset(ep.poster);
   const title = throneEscAttr(ep.title || ("Week " + ep.week + " Recap"));
   const synopsis = ep.synopsis ? throneEscAttr(ep.synopsis) : "";
   const transcriptId = "nutcastTranscript-" + ep.season + "-" + ep.week;
   return '<div class="nutcast-player">' +
       '<div class="nutcast-player-top">' +
-        '<button type="button" class="nutcast-play-btn"><span class="tri">&#9654;</span> Play</button>' +
+        (videoSrc ? '' : '<button type="button" class="nutcast-play-btn"><span class="tri">&#9654;</span> Play</button>') +
         '<div class="nutcast-meta">' +
-          '<div class="nutcast-week-tag">' + throneEscAttr(ep.season) + ' &middot; Week ' + ep.week + '</div>' +
+          '<div class="nutcast-week-tag">' + throneEscAttr(ep.season) + ' &middot; ' + (ep.label ? throneEscAttr(ep.label) : 'Week ' + ep.week) +
+            (videoSrc ? ' <span class="nutcast-video-badge">&#9654; Video</span>' : '') + '</div>' +
           '<div class="nutcast-episode-title">' + title + '</div>' +
           (synopsis ? '<div class="nutcast-teaser">' + synopsis + '</div>' : '') +
         '</div>' +
       '</div>' +
-      '<audio class="nutcast-audio" controls preload="none" src="' + audioSrc + '"></audio>' +
+      (videoSrc
+        ? '<div class="nutcast-video-frame"><video class="nutcast-video" controls playsinline webkit-playsinline preload="metadata"' +
+            (posterSrc ? ' poster="' + posterSrc + '"' : '') + ' aria-label="' + title + '">' +
+            '<source src="' + videoSrc + '" type="video/mp4">Your browser does not support video playback.</video></div>' +
+          (audioSrc ? '<details class="nutcast-audio-only"><summary>Listen to audio only</summary><audio class="nutcast-audio" controls preload="none" src="' + audioSrc + '"></audio></details>' : '')
+        : (audioSrc ? '<audio class="nutcast-audio" controls preload="none" src="' + audioSrc + '"></audio>' : '')) +
       (ep.script ? (
         '<button type="button" class="nutcast-transcript-toggle" data-target="' + transcriptId + '">Show transcript</button>' +
         '<div class="nutcast-transcript" id="' + transcriptId + '">' + throneEscAttr(ep.script) + '</div>'
@@ -10196,14 +10232,43 @@ function wireNutcastPlayers(root){
 
 function renderNutcastHome(){
   const body = document.getElementById("nutcastHomeBody");
+  const latestEpisode = (Array.isArray(NUTCAST_MANIFEST) && NUTCAST_MANIFEST[0]) ? NUTCAST_MANIFEST[0] : null;
+  const hasVideo = !!(latestEpisode && nutcastRecapAsset(latestEpisode.video));
+  const pageIntro = document.getElementById("nutcastPageIntro");
+  const archiveIntro = document.getElementById("nutcastArchiveIntro");
+  if(pageIntro) pageIntro.textContent = pageIntro.textContent.replace(/\b(?:audio|video) broadcasts\b/, hasVideo ? "video broadcasts" : "audio broadcasts");
+  if(archiveIntro) archiveIntro.innerHTML = archiveIntro.innerHTML.replace(/AI-generated (?:audio|video) recap/, hasVideo ? "AI-generated video recap" : "AI-generated audio recap");
   if(!body) return;
   if(!NUTCAST_MANIFEST || NUTCAST_MANIFEST.length === 0){
+    const media = body.closest(".nutcast-media");
+    if(media) media.classList.remove("nutcast-home-has-video");
     body.innerHTML = '<p class="nutcast-empty">The first episode of The Nutcast drops after this week&rsquo;s Monday night games wrap up. Check back soon.</p>';
     return;
   }
   const latest = NUTCAST_MANIFEST[0];
-  body.innerHTML = nutcastEpisodeHtml(latest) +
-    '<a class="nutcast-archive-link" href="#" id="nutcastArchiveLink">Hear every episode in the archive &rarr;</a>';
+  const homeVideo = nutcastRecapAsset(latest.video);
+  const media = body.closest(".nutcast-media");
+  if(media) media.classList.toggle("nutcast-home-has-video", !!homeVideo);
+  if(homeVideo){
+    const title = throneEscAttr(latest.title || ("Week " + latest.week + " Recap"));
+    const poster = nutcastRecapAsset(latest.poster);
+    const audio = latest.audioFile ? "recaps/" + throneEscAttr(latest.audioFile) : homeVideo;
+    body.innerHTML = '<div class="nutcast-player">' +
+        '<div class="nutcast-video-frame"><video class="nutcast-video" controls playsinline webkit-playsinline preload="metadata"' +
+          (poster ? ' poster="' + poster + '"' : '') + ' aria-label="' + title + '">' +
+          '<source src="' + homeVideo + '" type="video/mp4">Your browser does not support video playback.</video></div>' +
+        '<div class="nutcast-home-video-info">' +
+          '<div class="nutcast-episode-title">' + title + '</div>' +
+          '<div class="nutcast-home-video-actions">' +
+            '<details class="nutcast-audio-only"><summary>Listen to audio only</summary><audio class="nutcast-audio" controls preload="none" src="' + audio + '"></audio></details>' +
+            '<a class="nutcast-archive-link" href="#" id="nutcastArchiveLink">Watch on the Nutcast page &rarr;</a>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  } else {
+    body.innerHTML = nutcastEpisodeHtml(latest) +
+      '<a class="nutcast-archive-link" href="#" id="nutcastArchiveLink">Hear every episode in the archive &rarr;</a>';
+  }
   wireNutcastPlayers(body);
   const link = document.getElementById("nutcastArchiveLink");
   if(link) link.addEventListener("click", function(e){ e.preventDefault(); goToSection("nutcast"); });
@@ -10264,7 +10329,7 @@ startKeyDateCountdowns();
 <script src="sportsbook-engine.js"></script>
 <script src="sportsbook.js"></script>
 <script src="bonus.js"></script>
-<script src="redesign.js?v=20261231-roster-age-fix"></script>
+<script src="redesign.js?v=20261231-nutcast-video"></script>
 <script src="draft-page.js"></script>
 <script src="playoffs-page.js"></script>
 <script src="roster-age.js?v=20261231-roster-age-fix"></script>
