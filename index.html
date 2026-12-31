@@ -1978,6 +1978,7 @@
   }
 
 </style>
+<script src="media-coordinator.js"></script>
 </head>
 <body>
 
@@ -10269,16 +10270,6 @@ function renderNutcastHome(){
       '<a class="nutcast-archive-link" href="#" id="nutcastArchiveLink">Hear every episode in the archive &rarr;</a>';
   }
   wireNutcastPlayers(body);
-  if(homeVideo){
-    const v = body.querySelector("video");
-    const au = body.querySelector("audio");
-    const det = body.querySelector(".nutcast-audio-only");
-    if(v && au && det){
-      v.addEventListener("play", function(){ au.pause(); });
-      au.addEventListener("play", function(){ v.pause(); });
-      det.addEventListener("toggle", function(){ if(!det.open) au.pause(); });
-    }
-  }
   const link = document.getElementById("nutcastArchiveLink");
   if(link) link.addEventListener("click", function(e){ e.preventDefault(); goToSection("nutcast"); });
 }

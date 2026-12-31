@@ -2496,3 +2496,50 @@ body > .hero {
     flex-wrap: wrap;
   }
 }
+
+/* Nutcast media accessibility and video fallback */
+.ds-nc-audio-link,
+#dsHomeWatchLink,
+.nutcast-archive-link,
+.nutcast-audio-only summary {
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.ds-nc-audio-link {
+  display: inline-flex;
+  align-items: center;
+}
+#dsHomeWatchLink,
+.nutcast-media.nutcast-home-has-video .nutcast-archive-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.nutcast-audio-only summary {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.ds-nc-audio-only audio,
+.nutcast-player .nutcast-audio,
+.nutcast-media.nutcast-home-has-video .nutcast-audio {
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+video.nut-video-failed {
+  display: none !important;
+}
+.nut-video-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  background: #0b111d;
+  color: #f3f6fb;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+}

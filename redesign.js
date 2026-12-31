@@ -388,6 +388,8 @@
     const requested = subKey || btns[0].dataset.sub;
     const chosen = (pageKey === "franchise" && isOldFranchiseRoute(requested)) ? "franchise-profile" : requested;
     const domSub = (pageKey === "faab" && chosen === "faab-props") ? "faab-book" : chosen;
+    const previousSub = pageEl.querySelector(".ds-subtab.active[data-sub]");
+    if (previousSub && previousSub.dataset.sub !== domSub) window.NutMedia.pauseAll();
     btns.forEach(b => b.classList.toggle("active", b.dataset.sub === domSub));
     panels.forEach(p => {
       p.style.display = (p.dataset.sub === domSub) ? "block" : "none";
@@ -424,8 +426,8 @@
     let subKey = subOverride || mapped.sub;
     const oldFranchiseLink = pageKey === "franchise" && (isOldFranchiseRoute(targetKey) || isOldFranchiseRoute(subOverride));
     if (oldFranchiseLink) subKey = "franchise-profile";
+    if (pageKey !== currentPage) window.NutMedia.pauseAll();
     currentPage = pageKey;
-    if (pageKey !== "home") pauseHomeVideoMedia(document.querySelector(".ds-home-video-card"));
 
     document.querySelectorAll(".ds-page").forEach(p => {
       p.classList.toggle("active", p.id === "ds-page-" + pageKey);
@@ -766,28 +768,9 @@
   }
 
   function wireHomeVideoPlayer() {
-    const video = document.getElementById("dsHomeVideo");
-    const btn = document.getElementById("dsHomeAudioOnlyBtn");
-    const box = document.getElementById("dsHomeAudioOnly");
     const link = document.getElementById("dsHomeWatchLink");
-    const audio = box ? box.querySelector("audio") : null;
 
-    if (btn && box && audio) {
-      btn.addEventListener("click", () => {
-        const open = box.hidden;
-        box.hidden = !open;
-        btn.setAttribute("aria-expanded", open ? "true" : "false");
-        btn.innerHTML = open ? "&#127911; Hide audio player" : "&#127911; Listen to audio only";
-        if (open) {
-          if (video) { try { video.pause(); } catch (_) {} }
-          const pr = audio.play();
-          if (pr && pr.catch) pr.catch(() => {});
-        } else {
-          try { audio.pause(); } catch (_) {}
-        }
-      });
-      if (video) video.addEventListener("play", () => { try { audio.pause(); } catch (_) {} });
-    }
+    // Audio/video switching, exclusive playback and errors are handled by media-coordinator.js.
     if (link) {
       link.addEventListener("click", e => {
         e.preventDefault();
@@ -1487,28 +1470,7 @@
       });
     });
 
-    // Video episode: "Listen to audio only" reveals the MP3 player; keep the two from overlapping.
-    const audioOnlyBtn = document.getElementById("dsNutcastAudioOnlyBtn");
-    const audioOnlyBox = document.getElementById("dsNutcastAudioOnly");
-    const videoEl = document.getElementById("dsNutcastVideo");
-    if (audioOnlyBtn && audioOnlyBox) {
-      const audioOnlyEl = audioOnlyBox.querySelector("audio");
-      audioOnlyBtn.addEventListener("click", () => {
-        const open = audioOnlyBox.hidden;
-        audioOnlyBox.hidden = !open;
-        audioOnlyBtn.setAttribute("aria-expanded", open ? "true" : "false");
-        audioOnlyBtn.innerHTML = open ? "&#127911; Hide audio player" : "&#127911; Listen to audio only";
-        if (open) {
-          if (videoEl) { try { videoEl.pause(); } catch (_) {} }
-          if (audioOnlyEl) { const pr = audioOnlyEl.play(); if (pr && pr.catch) pr.catch(() => {}); }
-        } else if (audioOnlyEl) {
-          try { audioOnlyEl.pause(); } catch (_) {}
-        }
-      });
-      if (videoEl && audioOnlyEl) {
-        videoEl.addEventListener("play", () => { try { audioOnlyEl.pause(); } catch (_) {} });
-      }
-    }
+    // Audio/video switching, exclusive playback and errors are handled by media-coordinator.js.
 
     // Wire page audio player
     const playBtn = document.getElementById("dsNutcastPagePlayBtn");
