@@ -1438,9 +1438,7 @@
       '</article>';
     }
 
-    mount.innerHTML =
-      stageHtml +
-      '</article>' +
+    const detailsHtml =
       '<div class="ds-grid-2" style="margin-bottom:16px">' +
         '<article class="ds-card">' +
           '<div class="ds-chead"><h3>The Week ' + esc(pairsSrc.week || ep.week) + ' Ledger</h3><span class="ds-badge gold">' + esc((pairsSrc.pairs || []).length + ' GAMES') + '</span></div>' +
@@ -1451,6 +1449,25 @@
           '<div class="ds-ep-list">' + archiveRows + '</div>' +
         '</article>' +
       '</div>';
+
+    // Background refreshes update the ledger and archive without disconnecting
+    // the current episode's player, preserving playback, position and fallback UI.
+    const stageKey = JSON.stringify([ep.season, ep.week, ep.kind || "", stageHtml]);
+    const previousStage = mount.firstElementChild;
+    if (previousStage && previousStage._nutcastStageKey === stageKey) {
+      const template = document.createElement("template");
+      template.innerHTML = detailsHtml;
+      while (previousStage.nextSibling) previousStage.nextSibling.remove();
+      mount.appendChild(template.content);
+    } else {
+      if (previousStage) {
+        previousStage.querySelectorAll("video, audio").forEach(media => {
+          try { media.pause(); } catch (_) {}
+        });
+      }
+      mount.innerHTML = stageHtml + detailsHtml;
+      if (mount.firstElementChild) mount.firstElementChild._nutcastStageKey = stageKey;
+    }
 
     // Wire episode switcher
     mount.querySelectorAll(".ds-ep-row[data-ep-idx]").forEach(btn => {
