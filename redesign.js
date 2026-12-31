@@ -44,7 +44,10 @@
     draft:        { page: "draft",        sub: "draft-grades" },
     draftsummary: { page: "draft",        sub: "draft-grades" },
     franchise:    { page: "franchise",    sub: "franchise-profile" },
-    teams:        { page: "franchise",    sub: "franchise-all" },
+    teams:        { page: "franchise",    sub: "franchise-profile" },
+    "franchise-all":  { page: "franchise", sub: "franchise-profile" },
+    "franchises-all": { page: "franchise", sub: "franchise-profile" },
+    "section-teams":  { page: "franchise", sub: "franchise-profile" },
     "roster-age": { page: "franchise",    sub: "franchise-age" },
     faab:         { page: "faab",         sub: "faab-book" },
     betting:      { page: "faab",         sub: "faab-book" },
@@ -302,7 +305,6 @@
       ["section-schedule",     "slot-matchups-schedule"],
       ["section-draftsummary", "slot-draft-grades"],
       ["section-draft",        "slot-draft-board"],
-      ["section-teams",        "slot-franchise-all"],
       ["section-betting",      "slot-faab-book"],
       ["section-bonus",        "slot-faab-bonus"],
       ["section-champions",    "slot-records-legacy"],
@@ -364,7 +366,8 @@
     const btns = pageEl.querySelectorAll(".ds-subtab[data-sub]");
     const panels = pageEl.querySelectorAll(".ds-subpanel[data-sub]");
     if (!btns.length) return;
-    const chosen = subKey || btns[0].dataset.sub;
+    const requested = subKey || btns[0].dataset.sub;
+    const chosen = (pageKey === "franchise" && isOldFranchiseRoute(requested)) ? "franchise-profile" : requested;
     const domSub = (pageKey === "faab" && chosen === "faab-props") ? "faab-book" : chosen;
     btns.forEach(b => b.classList.toggle("active", b.dataset.sub === domSub));
     panels.forEach(p => {
@@ -391,10 +394,17 @@
     return null;
   }
 
+  // The former All 12 Franchises tab and its links now open the 12-team picker.
+  function isOldFranchiseRoute(key) {
+    return key === "teams" || key === "franchise-all" || key === "franchises-all" || key === "section-teams";
+  }
+
   function navigate(targetKey, subOverride, skipHash) {
     const mapped = LEGACY_MAP[targetKey] || { page: PAGE_META[targetKey] ? targetKey : "home", sub: null };
     const pageKey = mapped.page;
-    const subKey = subOverride || mapped.sub;
+    let subKey = subOverride || mapped.sub;
+    const oldFranchiseLink = pageKey === "franchise" && (isOldFranchiseRoute(targetKey) || isOldFranchiseRoute(subOverride));
+    if (oldFranchiseLink) subKey = "franchise-profile";
     currentPage = pageKey;
 
     document.querySelectorAll(".ds-page").forEach(p => {
@@ -442,6 +452,21 @@
     // Notify extended records & pages engine
     window.dispatchEvent(new CustomEvent("ds-page-changed", { detail: { page: pageKey, sub: subKey } }));
     // Trigger page-specific live loads
+    if (oldFranchiseLink) {
+      try {
+        const u = new URL(location.href);
+        const oldHash = isOldFranchiseRoute(u.hash.slice(1).split("/")[0]);
+        const oldQuery = isOldFranchiseRoute(u.searchParams.get("page"));
+        if (u.searchParams.has("team") || oldHash || oldQuery) {
+          const hadTeam = u.searchParams.has("team");
+          u.searchParams.delete("team");
+          if (oldHash || oldQuery || !skipHash) u.hash = "#franchise";
+          history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+          if (hadTeam && window.NutFranchisePage) window.NutFranchisePage.render();
+        }
+      } catch (_) {}
+    }
+
     if (pageKey === "transactions" && !window.NutPages && !txCache && !txLoading) {
       loadTransactionsFeed();
     }
@@ -1719,7 +1744,7 @@
         const lines = document.getElementById("powerLines");
         if (lines) lines.scrollIntoView({ behavior: "instant", block: "start" });
       }
-    } else if (key === "roster-age") {
+    } else if (key === "roster-age" || isOldFranchiseRoute(key)) {
       navigate(key, null, true);
     } else if (key === "props" || key === "faab" || key === "betting" || key === "bonus" || key === "sportsbook") {
       navigate(key, null, true);

@@ -2298,11 +2298,9 @@
       </div>
       <div class="ds-subtabs">
         <button type="button" class="ds-subtab active" data-sub="franchise-profile">Franchise Profile</button>
-        <button type="button" class="ds-subtab" data-sub="franchise-all">All 12 Franchises</button>
         <button type="button" class="ds-subtab" data-sub="franchise-age">Roster Age</button>
       </div>
       <div class="ds-subpanel" data-sub="franchise-profile" style="display:block"><div id="dsFranchiseMount"></div></div>
-      <div class="ds-subpanel" data-sub="franchise-all" style="display:none"><div id="slot-franchise-all"></div></div>
       <div class="ds-subpanel" data-sub="franchise-age" style="display:none"><div id="raRoot"></div></div>
     </section>
 
@@ -2976,53 +2974,6 @@
         </div>
       </div>
       <p class="const-note" style="margin-top:14px;">For league-specific issues, contact the commissioner first, then a co-commissioner &mdash; see Article I of the Constitution for the full escalation path.</p>
-    </div>
-  </div>
-
-  <div class="section" id="section-teams">
-    <div class="panel teams-hero-panel" id="teamsPanel">
-      <h2 class="panel-title sr-only">Teams</h2>
-      <div class="teams-media" id="teamsMedia">
-        <picture>
-          <source media="(max-width:640px)" srcset="teams-banner-mobile.webp">
-          <img class="teams-header-img" src="teams-banner.webp" alt="Teams &mdash; JSN Your Face, Breece &amp; Desist, Points Against Champion, Prestige Worldwide, Lickety Splitz Squad, The OG Champ, Love Hurts, White Center Rats, The Many-Faced Squad, Gus Swayze&rsquo;s Squad, Price is wrong Bitch!, Boom Goes The Dynamite">
-        </picture>
-        <div class="teams-overlay" id="teamsGrid"></div>
-      </div>
-      <div class="team-detail" id="teamDetail">
-        <button class="td-back" id="teamDetailBack">&larr; Back to all teams</button>
-        <div class="team-detail-inner">
-          <img id="tdImg" src="" alt="" />
-          <div>
-            <div class="td-name" id="tdName"></div>
-            <div class="td-mgr" id="tdMgr"></div>
-            <div class="td-rival" id="tdRival"></div>
-          </div>
-        </div>
-        <div class="td-trophycase">
-          <div class="td-trophycase-inner">
-            <img class="td-trophycase-bg" id="tdTrophyCaseBg" src="owner-trophy-case.webp" alt="Owner Trophy Case" />
-            <div class="td-trophy-shelf td-trophy-shelf-1" id="tdTrophyShelf1"></div>
-            <div class="td-trophy-shelf td-trophy-shelf-2" id="tdTrophyShelf2"></div>
-          </div>
-        </div>
-        <div class="td-trophycase-mobile">
-          <div class="td-trophycase-mobile-inner">
-            <img class="td-trophycase-mobile-bg" id="tdTrophyCaseMobileBg" src="trophy-case-mobile.webp" alt="Owner Trophy Case" />
-            <div class="tdm-shelf tdm-shelf-1" id="tdmTrophyShelf1"></div>
-            <div class="tdm-shelf tdm-shelf-2" id="tdmTrophyShelf2"></div>
-            <div class="tdm-shelf tdm-shelf-3" id="tdmTrophyShelf3"></div>
-            <div class="tdm-shelf tdm-shelf-4" id="tdmTrophyShelf4"></div>
-          </div>
-        </div>
-        <div class="alltime" id="tdAllTime"></div>
-        <div class="alltime" id="tdPlayoffs"></div>
-        <div class="alltime" id="tdCareerEarnings"></div>
-        <div class="alltime" id="tdGotwHistory"></div>
-        <div class="alltime" id="tdHeadToHead"></div>
-        <div class="alltime" id="tdTransactions"></div>
-        <div class="alltime" id="tdBettingLedger"></div>
-      </div>
     </div>
   </div>
 
@@ -6082,6 +6033,7 @@ function loadRivalryHistory(){
 
 function renderTeams(){
   const grid = document.getElementById("teamsGrid");
+  if(!grid) return;
   // teams-banner.webp bakes in each card's name/manager text already, in a fixed 1-12 reading
   // order (left-to-right, top-to-bottom) that matches FALLBACK_TEAMS' rosterId order -- so each
   // slot looks its team up by rosterId (stable across seasons) rather than by array position,
@@ -6376,6 +6328,10 @@ function loadCurrentSeasonChampionStatus(){
 }
 
 function showTeamDetail(teamName){
+  if(!document.getElementById("teamDetail")){
+    if(typeof window.dsNavigate === "function") window.dsNavigate("teams");
+    return;
+  }
   const t = TEAMS.find(function(x){ return x.team === teamName; });
   if(!t) return;
   // Hide the whole banner (background art + avatar overlay), not just the overlay -- hiding only
@@ -6766,8 +6722,6 @@ function goToSection(section, skipPush){
   document.querySelectorAll(".section").forEach(function(s){ s.classList.remove("active"); });
   const target = document.getElementById("section-" + section);
   if(target) target.classList.add("active");
-  document.getElementById("teamDetail").classList.remove("active");
-  document.getElementById("teamsMedia").style.display = "";
   if(!skipPush){
     safeHistoryPush({section: section}, "#" + section);
   }
@@ -6794,17 +6748,10 @@ window.addEventListener("popstate", function(e){
 
 if(new URLSearchParams(window.location.search).get("page") === "props"){
   safeHistoryReplace({section: "props"}, location.pathname + location.search + "#props");
-} else if(!["#power", "#power/lines", "#power-rankings", "#constitution", "#ledger", "#trades", "#faab", "#betting", "#props", "#bonus", "#sportsbook", "#draft", "#draftsummary", "#playoffs", "#throne", "#franchise", "#roster-age"].includes(window.location.hash)){
+} else if(!["#power", "#power/lines", "#power-rankings", "#constitution", "#ledger", "#trades", "#faab", "#betting", "#props", "#bonus", "#sportsbook", "#draft", "#draftsummary", "#playoffs", "#throne", "#franchise", "#roster-age"].includes(window.location.hash) && !/^#(teams|franchise-all|franchises-all|section-teams)(\/|$)/.test(window.location.hash)){
   safeHistoryReplace({section: "home"}, "#home");
 }
 
-document.getElementById("teamDetailBack").addEventListener("click", function(){
-  if(HISTORY_ENABLED){
-    try{ history.back(); return; }catch(e){ HISTORY_ENABLED = false; }
-  }
-  document.getElementById("teamDetail").classList.remove("active");
-  document.getElementById("teamsMedia").style.display = "";
-});
 
 document.querySelectorAll(".navlinks button[data-section]").forEach(function(btn){
   btn.addEventListener("click", function(e){
