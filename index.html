@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="draft-page.css">
 <link rel="stylesheet" href="playoffs-page.css">
 <link rel="stylesheet" href="franchise-page.css">
+<link rel="stylesheet" href="roster-age.css">
 <style>
 
   :root{
@@ -2298,9 +2299,11 @@
       <div class="ds-subtabs">
         <button type="button" class="ds-subtab active" data-sub="franchise-profile">Franchise Profile</button>
         <button type="button" class="ds-subtab" data-sub="franchise-all">All 12 Franchises</button>
+        <button type="button" class="ds-subtab" data-sub="franchise-age">Roster Age</button>
       </div>
       <div class="ds-subpanel" data-sub="franchise-profile" style="display:block"><div id="dsFranchiseMount"></div></div>
       <div class="ds-subpanel" data-sub="franchise-all" style="display:none"><div id="slot-franchise-all"></div></div>
+      <div class="ds-subpanel" data-sub="franchise-age" style="display:none"><div id="raRoot"></div></div>
     </section>
 
     <!-- PAGE 9: SPORTSBOOK (FAAB BETTING + LEAGUE PROPS + BONUS GAMES) -->
@@ -6791,7 +6794,7 @@ window.addEventListener("popstate", function(e){
 
 if(new URLSearchParams(window.location.search).get("page") === "props"){
   safeHistoryReplace({section: "props"}, location.pathname + location.search + "#props");
-} else if(!["#power", "#power/lines", "#power-rankings", "#constitution", "#ledger", "#trades", "#faab", "#betting", "#props", "#bonus", "#sportsbook", "#draft", "#draftsummary", "#playoffs", "#throne", "#franchise"].includes(window.location.hash)){
+} else if(!["#power", "#power/lines", "#power-rankings", "#constitution", "#ledger", "#trades", "#faab", "#betting", "#props", "#bonus", "#sportsbook", "#draft", "#draftsummary", "#playoffs", "#throne", "#franchise", "#roster-age"].includes(window.location.hash)){
   safeHistoryReplace({section: "home"}, "#home");
 }
 
@@ -10317,6 +10320,7 @@ startKeyDateCountdowns();
 <script src="redesign.js"></script>
 <script src="draft-page.js"></script>
 <script src="playoffs-page.js"></script>
+<script src="roster-age.js"></script>
 <script src="franchise-page.js"></script>
 </body>
 </html>

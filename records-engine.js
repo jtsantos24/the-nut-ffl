@@ -256,7 +256,9 @@
               division: (r.settings && r.settings.division) || 0,
               settings: r.settings || {},
               players: r.players || [],
-              starters: r.starters || []
+              starters: r.starters || [],
+              taxi: r.taxi || [],
+              reserve: r.reserve || []
             };
           });
 

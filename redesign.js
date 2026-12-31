@@ -45,6 +45,7 @@
     draftsummary: { page: "draft",        sub: "draft-grades" },
     franchise:    { page: "franchise",    sub: "franchise-profile" },
     teams:        { page: "franchise",    sub: "franchise-all" },
+    "roster-age": { page: "franchise",    sub: "franchise-age" },
     faab:         { page: "faab",         sub: "faab-book" },
     betting:      { page: "faab",         sub: "faab-book" },
     sportsbook:   { page: "faab",         sub: "faab-book" },
@@ -382,6 +383,7 @@
   }
 
   function aliasForSubTab(subKey) {
+    if (subKey === "franchise-age") return "roster-age";
     if (subKey === "records-constitution") return "constitution";
     if (subKey === "nutcast-ledger") return "ledger";
     if (subKey === "faab-props") return "props";
@@ -1717,6 +1719,8 @@
         const lines = document.getElementById("powerLines");
         if (lines) lines.scrollIntoView({ behavior: "instant", block: "start" });
       }
+    } else if (key === "roster-age") {
+      navigate(key, null, true);
     } else if (key === "props" || key === "faab" || key === "betting" || key === "bonus" || key === "sportsbook") {
       navigate(key, null, true);
     }

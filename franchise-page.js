@@ -60,7 +60,7 @@
   }
   function navigateTeam(id, focus) {
     try { history.pushState({ ds: true, page: "franchise", sub: "franchise-profile", rb: null, nfTeam: id || null }, "", teamUrl(id)); } catch (_) {}
-    if (!onFranchisePage() && typeof window.dsNavigate === "function") window.dsNavigate("franchise", "franchise-profile", true);
+    if ((!onFranchisePage() || raBoardActive()) && typeof window.dsNavigate === "function") window.dsNavigate("franchise", "franchise-profile", true);
     render(true);
     if (focus) {
       window.scrollTo(0, 0);
@@ -537,7 +537,8 @@
       }
       t.ledger = { ready: txReady, tax, bettingReady, betting: bettingNet[owner] || 0 };
     });
-    return { teams: T, ids, seasons: seasons.map(s => s.season), market: S.dyn && S.dyn.market };
+    const rosterAge = window.NutRosterAge ? window.NutRosterAge.compute({ teams: T, ids }, S.players, S.lineups) : null;
+    return { rosterAge, teams: T, ids, seasons: seasons.map(s => s.season), market: S.dyn && S.dyn.market };
   }
 
   // ------------------------------------------------------------------
@@ -579,6 +580,209 @@
       '<dl class="trophycounts">' + items.map(x => '<div><dt>' + x[0] + '</dt><dd><b>' + x[1] + '</b><span>' + (x[2].length ? x[2].join(", ") : "None yet") + '</span></dd></div>').join('') + '</dl></div></section>';
   }
 
+  // ------------------------------------------------------------------
+  // Roster Age board and franchise tile
+  // ------------------------------------------------------------------
+  let raMode = "full";
+  let raSort = { key: "rank", dir: "asc" };
+  let raHtml = "";
+
+  const raWord = n => { const v = n % 100, s = ["th", "st", "nd", "rd"]; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+  function raRankText(A, t, key) {
+    const rank = t && t.ranks[key];
+    if (rank == null) return "Age unavailable";
+    const L = A.league[key];
+    const prefix = t.ties[key] ? "Tied " : "";
+    if (L.rankedTeams > 1 && L.min !== L.max) {
+      if (rank === 1) return prefix + "youngest of " + A.rows.length;
+      if (t[key].avg === L.max) return prefix + "oldest of " + A.rows.length;
+    }
+    return prefix + raWord(rank) + " youngest";
+  }
+  function raCap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function raDiff(n) {
+    if (n == null || !isFinite(n)) return "—";
+    const v = Math.abs(n).toFixed(1);
+    return v === "0.0" ? "0.0" : (n < 0 ? "−" : "+") + v;
+  }
+  function raBoardActive() {
+    const p = document.querySelector('#ds-page-franchise .ds-subpanel[data-sub="franchise-age"]');
+    return !!(p && p.style.display !== "none");
+  }
+  function openRosterAge() {
+    if (typeof window.dsNavigate !== "function") return;
+    window.dsNavigate("roster-age");
+    clearAgeTeamQuery();
+  }
+  function clearAgeTeamQuery() {
+    try {
+      const u = new URL(location.href);
+      if (u.searchParams.has("team")) {
+        u.searchParams.delete("team");
+        history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+      }
+    } catch (_) {}
+  }
+
+  function rosterAgeTile(M, t) {
+    const A = M.rosterAge, x = A && A.teams[t.rid];
+    const ok = A && A.ready && x && x.full.avg != null;
+    return '<a class="kpi agekpi" id="franchiseAgeTile" href="#roster-age"' +
+      (ok ? ' aria-label="Avg Age ' + fmt1(x.full.avg) + ' · ' + esc(raRankText(A, x, "full")) + '. View roster age rankings"' : '') + '>' +
+      '<span class="kl">Avg Age</span>' +
+      (ok ? '<b class="kv">' + fmt1(x.full.avg) + ' <small>years</small></b><span class="ks">' + esc(raCap(raRankText(A, x, "full"))) + '</span>' :
+        '<b class="kv">—</b><span class="ks">' + (S.loaded ? 'Unavailable' : 'Loading…') + '</span>') +
+      '</a>';
+  }
+
+  function renderRosterAge(M) {
+    const root = document.getElementById("raRoot");
+    if (!root || !raBoardActive()) return;
+    let html;
+    const A = M && M.rosterAge;
+    if (!A || !A.ready) {
+      html = '<div class="ra-panel ra-empty" role="status">' + (S.loaded ? 'Roster ages could not be loaded from Sleeper. Please refresh to try again.' : 'Loading roster ages from Sleeper…') + '</div>';
+    } else {
+      const key = raMode, L = A.league[key];
+      const modeName = key === "full" ? "Full roster" : "Starters";
+      const secondary = key === "full" ? "starters" : "full";
+      const secondaryName = key === "full" ? "Starters" : "Full roster";
+      const sorted = A.rows.slice().sort((a, b) => {
+        let cmp = 0;
+        if (raSort.key === "name") cmp = a.name.localeCompare(b.name);
+        else {
+          const av = raSort.key === "rank" ? a.ranks[key] : a[raSort.key].avg;
+          const bv = raSort.key === "rank" ? b.ranks[key] : b[raSort.key].avg;
+          if (av == null && bv != null) return 1;
+          if (bv == null && av != null) return -1;
+          if (av != null && bv != null) cmp = av - bv;
+        }
+        if (cmp) return raSort.dir === "desc" ? -cmp : cmp;
+        return (a.ranks[key] || 99) - (b.ranks[key] || 99) || a.name.localeCompare(b.name);
+      });
+      const scale = Math.max(1, ...A.rows.map(t => t[key].avg == null || L.avg == null ? 0 : Math.abs(t[key].avg - L.avg)));
+      const extremes = A.rows.filter(t => t[key].avg != null).sort((a, b) => a[key].avg - b[key].avg);
+      const youngest = extremes[0], oldest = extremes[extremes.length - 1];
+      const isYoung = t => extremes.length > 1 && L.min !== L.max && t[key].avg === L.min;
+      const isOld = t => extremes.length > 1 && L.min !== L.max && t[key].avg === L.max;
+      const dateText = A.date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      const weeks = Array.from(new Set(A.rows.map(t => t.week).filter(w => w != null))).sort((a, b) => a - b);
+
+      const sortHead = (sortKey, label, cls) => {
+        const active = raSort.key === sortKey;
+        const aria = active ? (raSort.dir === "asc" ? "ascending" : "descending") : "none";
+        return '<th scope="col" role="columnheader" class="' + cls + '" aria-sort="' + aria + '"><button type="button" class="ra-sort" data-ra-sort="' + sortKey + '">' + label + '<span aria-hidden="true">' + (active ? (raSort.dir === "asc" ? " ↑" : " ↓") : "") + '</span></button></th>';
+      };
+      const person = p => p ? '<span class="ra-person"><b>' + esc(p.name) + '</b><small>' + esc(p.position) + (p.position ? ' · ' : '') + fmt1(p.age) + '</small></span>' : '<span class="ra-person">—</span>';
+      const shortPerson = (label, p) => '<span><small>' + label + '</small> ' + (p ? esc(p.name) + ' <b>' + fmt1(p.age) + '</b>' : '—') + '</span>';
+
+      const rows = sorted.map(t => {
+        const v = t[key].avg;
+        const d = v != null && L.avg != null ? v - L.avg : null;
+        const width = d == null ? 0 : Math.abs(d) / scale * 50;
+        const badge = isYoung(t) ? '<span class="ra-badge ra-young">Youngest</span>' : isOld(t) ? '<span class="ra-badge ra-old">Oldest</span>' : '';
+        const desc = d == null ? "No age comparison available" : Math.abs(d).toFixed(1) === "0.0" ? "Same as league average" : Math.abs(d).toFixed(1) + " years " + (d < 0 ? "younger" : "older") + " than league average";
+        return '<tr role="row" data-roster="' + t.rid + '">' +
+          '<td role="cell" class="ra-rank">' + (t.ranks[key] == null ? "—" : (t.ties[key] ? "=" : "") + t.ranks[key]) + '</td>' +
+          '<th role="rowheader" scope="row" class="ra-team"><a href="' + esc(teamUrl(t.rid)) + '" data-ra-team="' + t.rid + '"><img src="' + av(t.avatar) + '" alt="" loading="lazy"><span class="ra-teamcopy"><span class="ra-name">' + esc(t.name) + '</span><span class="ra-meta">' + badge + '<span>' + t[key].count + ' players' + (t[key].missing ? ' · ' + t[key].missing + ' excluded' : '') + '</span></span></span></a></th>' +
+          '<td role="cell" class="ra-main"><b>' + fmt1(v) + '</b><small class="ra-mobilelabel">' + modeName + '</small></td>' +
+          '<td role="cell" class="ra-diff"><div class="ra-diffinner" role="img" aria-label="' + esc(desc) + '" title="' + esc(desc) + '"><span class="ra-track"><i class="' + (d != null && d < 0 ? 'ra-younger' : 'ra-older') + '" style="' + (d != null && d < 0 ? 'right:50%;' : 'left:50%;') + 'width:' + width.toFixed(2) + '%"></i></span><span class="ra-delta">' + raDiff(d) + '</span></div></td>' +
+          '<td role="cell" class="ra-secondary"><small class="ra-mobilelabel">' + secondaryName + '</small><b>' + fmt1(t[secondary].avg) + '</b></td>' +
+          '<td role="cell" class="ra-offense"><small class="ra-mobilelabel">Offense</small><b>' + fmt1(t.offense.avg) + '</b></td>' +
+          '<td role="cell" class="ra-idp"><small class="ra-mobilelabel">IDP</small><b>' + fmt1(t.idp.avg) + '</b></td>' +
+          '<td role="cell" class="ra-youngest"><span class="ra-desktop">' + person(t.full.youngest) + '</span><span class="ra-mobile">' + shortPerson("Youngest", t.full.youngest) + '</span></td>' +
+          '<td role="cell" class="ra-oldest"><span class="ra-desktop">' + person(t.full.oldest) + '</span><span class="ra-mobile">' + shortPerson("Oldest", t.full.oldest) + '</span></td>' +
+        '</tr>';
+      }).join("");
+
+      const options = [
+        ["rank:asc", "Youngest → oldest"],
+        ["rank:desc", "Oldest → youngest"],
+        [secondary + ":asc", secondaryName + ": youngest first"],
+        [secondary + ":desc", secondaryName + ": oldest first"],
+        ["offense:asc", "Offense: youngest first"],
+        ["offense:desc", "Offense: oldest first"],
+        ["idp:asc", "IDP: youngest first"],
+        ["idp:desc", "IDP: oldest first"],
+        ["name:asc", "Team name: A → Z"],
+        ["name:desc", "Team name: Z → A"]
+      ];
+      const selected = raSort.key + ":" + raSort.dir;
+      const fallback = A.rows.filter(t => t.fallback);
+      html =
+        '<section class="ra-panel ra-intro"><div class="ra-introtop"><div><div class="ra-eyebrow">Dynasty outlook · 2026</div><h2 id="raHeading" tabindex="-1">Roster Age</h2><p>Every roster ranked from youngest to oldest. Select a franchise to see its profile.</p></div>' +
+        '<div class="ra-toggle" role="group" aria-label="Roster used for age rankings"><button type="button" data-ra-mode="full" aria-pressed="' + (key === "full") + '">Full roster</button><button type="button" data-ra-mode="starters" aria-pressed="' + (key === "starters") + '">Starters</button></div></div>' +
+        '<div class="ra-summary">' +
+          '<div class="ra-stat"><span class="ra-label">League average<span class="ra-summary-wide"> · ' + modeName + '</span></span><b>' + fmt1(L.avg) + ' <small>years</small></b><span class="ra-sub">' + L.count.toLocaleString("en-US") + ' players<span class="ra-summary-wide"> with a known age</span></span></div>' +
+          '<div class="ra-stat"><span class="ra-label ra-c-young">Youngest team</span><b>' + fmt1(youngest ? youngest[key].avg : null) + ' <small>years</small></b><span class="ra-sub">' + (youngest ? esc(youngest.name) + (youngest.ties[key] ? ' (tied)' : '') : '—') + '</span></div>' +
+          '<div class="ra-stat"><span class="ra-label ra-c-old">Oldest team</span><b>' + fmt1(oldest ? oldest[key].avg : null) + ' <small>years</small></b><span class="ra-sub">' + (oldest ? esc(oldest.name) + (oldest.ties[key] ? ' (tied)' : '') : '—') + '</span></div>' +
+        '</div></section>' +
+        '<section class="ra-panel ra-board" aria-label="' + modeName + ' age rankings">' +
+        '<div class="ra-toolbar"><div class="ra-legend"><span><i class="ra-sw-young"></i>Younger<span class="ra-desktop-inline"> than league avg.</span></span><span><i class="ra-sw-old"></i>Older<span class="ra-desktop-inline"> than league avg.</span></span><span class="ra-centerkey"><i></i>Center: ' + fmt1(L.avg) + '</span></div>' +
+        '<label class="ra-sortlabel"><span>Sort</span><select id="raSort">' + options.map(o => '<option value="' + o[0] + '"' + (o[0] === selected ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label></div>' +
+        '<table class="ra-table" role="table"><caption class="ra-sr">Average player age by franchise, ' + modeName + '</caption><colgroup><col class="c-rank"><col class="c-team"><col class="c-main"><col class="c-diff"><col class="c-secondary"><col class="c-off"><col class="c-idp"><col class="c-extremes"><col class="c-extremes"></colgroup>' +
+        '<thead role="rowgroup"><tr role="row">' + sortHead("rank", '<span aria-hidden="true">#</span><span class="ra-sr">Rank</span>', "ra-rank") + sortHead("name", "Franchise", "ra-team") + sortHead(key === "full" ? "full" : "starters", "Avg. age", "ra-main") +
+        '<th scope="col" role="columnheader" class="ra-diff">vs. league avg.</th>' + sortHead(secondary, secondaryName, "ra-secondary") + sortHead("offense", "Offense", "ra-offense") + sortHead("idp", "IDP", "ra-idp") +
+        '<th scope="col" role="columnheader" class="ra-youngest">Youngest player</th><th scope="col" role="columnheader" class="ra-oldest">Oldest player</th></tr></thead>' +
+        '<tbody role="rowgroup">' + rows + '</tbody></table>' +
+        '<details class="ra-method" id="raMethod"><summary>How roster age is calculated</summary><div>' +
+        '<p><b>Full roster</b> counts every rostered player equally, including bench, taxi squad and IR players. These remain part of a dynasty roster. <b>Starters</b> uses the same Sleeper lineup shown on each Franchise page' + (weeks.length ? ' (Week ' + weeks.join(", ") + ')' : '') + '. Empty lineup slots are ignored.</p>' +
+        '<p>Age is calculated in years from Sleeper’s birth date as of ' + esc(dateText) + '. If there is no valid birth date, Sleeper’s age field is used. Players with neither, such as team defenses, are excluded rather than counted as zero. ' +
+        (L.missing ? L.missing + ' player' + (L.missing === 1 ? ' is' : 's are') + ' currently excluded from this view. ' : 'No players are currently excluded from this view. ') + '</p>' +
+        '<p>The league average is the average age of all counted players across the league in the selected view. Rankings use exact ages, so teams that display the same rounded age can have different ranks. Only exact ties share a rank.</p>' +
+        '<p>Offense (QB, RB, WR, TE), IDP, and youngest and oldest players always refer to the full roster. This unweighted average differs from the Trade Value-weighted age on Franchise profiles.</p>' +
+        (fallback.length ? '<p>' + fallback.length + ' team' + (fallback.length === 1 ? ' uses its' : 's use their') + ' most recent available lineup because no starters are set for the current week.</p>' : '') +
+        '</div></details></section>';
+    }
+
+    if (html === raHtml && root.innerHTML) return;
+    const active = document.activeElement && root.contains(document.activeElement) ? document.activeElement : null;
+    let selector = null;
+    if (active) {
+      if (active.id) selector = "#" + active.id;
+      else if (active.dataset.raMode) selector = '[data-ra-mode="' + active.dataset.raMode + '"]';
+      else if (active.dataset.raSort) selector = '[data-ra-sort="' + active.dataset.raSort + '"]';
+      else if (active.dataset.raTeam) selector = '[data-ra-team="' + active.dataset.raTeam + '"]';
+    }
+    const detailsOpen = !!(root.querySelector("#raMethod") && root.querySelector("#raMethod").open);
+    raHtml = html;
+    root.innerHTML = html;
+    const details = root.querySelector("#raMethod");
+    if (details) details.open = detailsOpen;
+    if (selector) { const el = root.querySelector(selector); if (el) el.focus({ preventScroll: true }); }
+    if (!root.dataset.bound) {
+      root.dataset.bound = "1";
+      root.addEventListener("click", e => {
+        const mode = e.target.closest("[data-ra-mode]");
+        const sort = e.target.closest("[data-ra-sort]");
+        const team = e.target.closest("[data-ra-team]");
+        if (team) {
+          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          navigateTeam(Number(team.dataset.raTeam), true);
+          return;
+        }
+        if (mode) {
+          raMode = mode.dataset.raMode;
+          raSort = { key: "rank", dir: "asc" };
+        } else if (sort) {
+          const k = sort.dataset.raSort;
+          const current = (k === raMode && raSort.key === "rank") || (k === "rank" && raSort.key === raMode);
+          const normalized = k === raMode ? "rank" : k;
+          if (raSort.key === k || current) raSort.dir = raSort.dir === "asc" ? "desc" : "asc";
+          else raSort = { key: normalized, dir: "asc" };
+        } else return;
+        render(false);
+      });
+      root.addEventListener("change", e => {
+        if (e.target.id !== "raSort") return;
+        const parts = e.target.value.split(":");
+        raSort = { key: parts[0], dir: parts[1] };
+        render(false);
+      });
+    }
+  }
+
   function hero(M, t) {
     const s = t.season2026, tr = TREND[t.power.trend] || TREND.flat, ps = postseasonLabel(t);
     const teams = M.ids.map(i => M.teams[i]).sort((a, b) => a.name.localeCompare(b.name));
@@ -594,13 +798,13 @@
       '</div></div>' +
       '<div class="switch"><label for="teamSelect">Viewing franchise</label><select id="teamSelect">' + opts + '</select><span class="switchnote">Pick any of the 12 franchises. No sign-in needed.</span></div>' +
     '</div>' +
-    '<div class="kpis">' +
+    '<div class="kpis agekpis">' +
       '<div class="kpi"><span class="kl">2026 record</span><b class="kv">' + s.w + '–' + s.l + '</b><span class="ks">' + ord(s.seed) + ' in regular season</span></div>' +
       '<div class="kpi"><span class="kl">Points for</span><b class="kv">' + fmt1(s.pf) + '</b><span class="ks">Against ' + fmt1(s.pa) + '</span></div>' +
       '<div class="kpi"><span class="kl">Power rank</span>' + (t.power.ready ? '<b class="kv">' + ord(t.power.rank) + ' <small>of 12</small></b><span class="ks">Score ' + fmt1(t.power.score) + ' · <span class="trend ' + esc(t.power.trend) + '">' + tr[0] + ' ' + tr[1] + '</span></span>' : '<b class="kv">—</b><span class="ks">Loading…</span>') + '</div>' +
       '<div class="kpi ratingkpi"><span class="kl">Manager Rating</span>' + (mr.value != null ? '<b class="kv">' + mr.value + ' <small>/ 100</small></b><span class="ks">' + (mr.tied ? 'Tied ' : '') + ord(mr.rank) + ' of 12 · 2026</span>' : '<b class="kv">—</b><span class="ks">Loading…</span>') + '</div>' +
       '<div class="kpi"><span class="kl">2026 postseason</span><b class="kv">' + esc(ps.big) + '</b><span class="ks">' + esc(ps.sub) + '</span></div>' +
-      (TROPHY_VARIANT === "big" ? '' : trophyTile(t)) +
+      rosterAgeTile(M, t) + (TROPHY_VARIANT === "big" ? '' : trophyTile(t)) +
     '</div>' +
     (mr.value != null ? '<details class="ratingdetail"><summary>How the Manager Rating is calculated</summary><div class="ratingbars">' + mr.bars.map(b => '<div class="ratingbar"><div><span>' + esc(b.label) + '</span><b>' + b.value + '</b></div><div class="ratingtrack"><i style="width:' + b.value + '%"></i></div></div>').join('') + '</div><p class="fineprint">League-calculated metric: weighted blend of 2026 Win%, All-Play%, Points-For Percentile, and Power Rank Percentile from live Sleeper data.</p></details>' : '') +
     '<nav class="quick" aria-label="Franchise shortcuts"><span>Jump to this franchise’s</span>' +
@@ -778,6 +982,7 @@
     if (!started) { started = true; load(); }
     let M = null;
     try { M = buildModel(); } catch (e) { S.errors.push("model: " + (e && e.message || e)); console.error("Franchises page", e); }
+    renderRosterAge(M);
     if (!M) {
       root.innerHTML = '<div class="nf-loading">' + (S.loaded ? 'Franchise data could not be loaded from Sleeper. Please refresh to try again.' : 'Loading franchises from Sleeper…') + '</div>';
       return;
@@ -810,6 +1015,14 @@
     }));
     const sel = root.querySelector("#teamSelect");
     if (sel) sel.addEventListener("change", e => { navigateTeam(Number(e.target.value) || null, false); const s = document.getElementById("teamSelect"); if (s) s.focus({ preventScroll: true }); });
+    const ageTile = root.querySelector("#franchiseAgeTile");
+    if (ageTile) ageTile.addEventListener("click", e => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      openRosterAge();
+      const h = document.getElementById("raHeading");
+      if (h) h.focus({ preventScroll: true });
+    });
     root.querySelectorAll("[data-goto]").forEach(a => a.addEventListener("click", e => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
@@ -824,7 +1037,7 @@
 
   function start() {
     // Deep link ?team=N opens the Franchises page on that team.
-    if (teamFromUrl() && typeof window.dsNavigate === "function") {
+    if (teamFromUrl() && location.hash !== "#roster-age" && typeof window.dsNavigate === "function") {
       window.dsNavigate("franchise", "franchise-profile", true);
       // The legacy loader rewrites unknown hashes to #home; keep the address on #franchise.
       if (location.hash !== "#franchise") { try { history.replaceState({ ds: true, page: "franchise", sub: "franchise-profile", rb: null }, "", teamUrl(teamFromUrl())); } catch (_) {} }
@@ -841,7 +1054,12 @@
       setTimeout(() => render(true), 0);
     }));
     window.addEventListener("popstate", () => setTimeout(() => render(true), 0));
-    window.addEventListener("ds-page-changed", e => { if (e.detail && e.detail.page === "franchise") render(false); });
+    window.addEventListener("ds-page-changed", e => {
+      if (e.detail && e.detail.page === "franchise") {
+        render(false);
+        if (e.detail.sub === "franchise-age") setTimeout(() => { if (raBoardActive() && location.hash === "#roster-age") clearAgeTeamQuery(); }, 0);
+      }
+    });
     window.addEventListener("faab-firebase-ready", () => render(false));
     window.addEventListener("ds-betting-updated", () => render(false));
     // Refresh as async site data (teams, power rankings, bonus, ledger, grades) settles.
