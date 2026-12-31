@@ -1,0 +1,157 @@
+/* Roster Age — Franchises sub-tab */
+#raRoot{--card:#131926;--deep:#0e1420;--line:#293547;--ink:#f3f6fb;--slate:#c0cada;--muted:#b1bdce;--gold:#e8c978;--young:#a9d6f8;color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;gap:16px;min-width:0}
+#raRoot *,#raRoot *::before,#raRoot *::after{box-sizing:border-box;margin:0;padding:0}
+#raRoot .ra-panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
+#raRoot .ra-intro{background:linear-gradient(115deg,#1b2940,#131926 65%);border-color:#3c4b64}
+#raRoot .ra-introtop{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#raRoot .ra-eyebrow,#raRoot .ra-label{display:block;font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;font-weight:650;color:var(--muted)}
+#raRoot .ra-eyebrow{color:var(--gold);font-size:12px;letter-spacing:.09em}
+#raRoot h2{font:650 30px/1.15 Fraunces,Georgia,serif;letter-spacing:-.02em;margin:4px 0 5px}
+#raRoot .ra-intro p{color:var(--slate);font-size:14px}
+#raRoot button,#raRoot select{font-family:inherit;cursor:pointer}
+#raRoot :focus-visible{outline:3px solid #f6dc9b;outline-offset:3px}
+#raRoot .ra-toggle{display:inline-flex;flex:none;background:var(--deep);border:1px solid #3c4b64;border-radius:10px;padding:3px;gap:3px}
+#raRoot .ra-toggle button{min-height:44px;padding:0 18px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--slate);font-size:13px;font-weight:650}
+#raRoot .ra-toggle button[aria-pressed="true"]{background:#e8c978;color:#111722}
+#raRoot .ra-toggle button:hover:not([aria-pressed="true"]){background:#253147;color:#fff}
+#raRoot .ra-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+#raRoot .ra-stat{background:var(--deep);border:1px solid #2c3a50;border-radius:11px;padding:12px 14px;min-width:0}
+#raRoot .ra-stat>b{display:block;font:700 30px/1.15 Fraunces,Georgia,serif;color:#fff;margin:4px 0 3px}
+#raRoot .ra-stat>b small{font:500 13px Inter,system-ui,sans-serif;color:var(--slate)}
+#raRoot .ra-sub{display:block;font-size:13px;color:var(--slate);overflow-wrap:anywhere}
+#raRoot .ra-c-young{color:var(--young)}
+#raRoot .ra-c-old{color:var(--gold)}
+#raRoot .ra-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+#raRoot .ra-legend{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;color:var(--slate);font-size:12.5px}
+#raRoot .ra-legend>span{display:inline-flex;align-items:center;gap:7px}
+#raRoot .ra-legend i{width:12px;height:8px;border-radius:2px;display:inline-block;flex:none}
+#raRoot .ra-sw-young{background:var(--young)}
+#raRoot .ra-sw-old{background:var(--gold)}
+#raRoot .ra-centerkey i{width:2px;height:14px;background:#f3f6fb;border-radius:0}
+#raRoot .ra-sortlabel{display:flex;align-items:center;gap:8px;color:var(--slate);font-size:13px;margin-left:auto}
+#raRoot select{min-height:44px;background:#101724;border:1px solid #71809a;border-radius:9px;padding:0 10px;color:var(--ink);font-size:13px;font-weight:600;max-width:100%}
+#raRoot .ra-table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left;background:transparent}
+#raRoot .c-rank{width:3.5%}
+#raRoot .c-team{width:23.5%}
+#raRoot .c-main{width:8%}
+#raRoot .c-diff{width:16%}
+#raRoot .c-secondary{width:8%}
+#raRoot .c-off{width:7%}
+#raRoot .c-idp{width:5.5%}
+#raRoot .c-extremes{width:14.25%}
+#raRoot .ra-table th,#raRoot .ra-table td{padding:9px 6px;border:0;border-bottom:1px solid var(--line);vertical-align:middle;background:transparent;color:var(--ink);text-align:left;letter-spacing:0;font-size:13px;line-height:1.3;white-space:normal}
+#raRoot .ra-table thead th{padding-top:0;padding-bottom:4px;color:var(--muted);font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.04em}
+#raRoot .ra-sort{display:inline-flex;align-items:center;min-height:40px;border:0;background:none;color:inherit;font-size:inherit;font-weight:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;line-height:1.2}
+#raRoot .ra-sort:hover,#raRoot [aria-sort="ascending"] .ra-sort,#raRoot [aria-sort="descending"] .ra-sort{color:var(--gold)}
+#raRoot .ra-table tbody tr:hover{background:#172033}
+#raRoot .ra-table .ra-rank{font-weight:700;color:var(--slate);font-size:15px;padding-left:2px}
+#raRoot .ra-team a{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);text-decoration:none;min-width:0}
+#raRoot .ra-team a:hover .ra-name{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+#raRoot .ra-team img{display:block;width:36px;height:36px;flex:none;object-fit:cover;border-radius:50%;border:1px solid #52617a;background:var(--deep)}
+#raRoot .ra-teamcopy{display:block;min-width:0}
+#raRoot .ra-name{display:block;font-size:14px;font-weight:650;line-height:1.25;overflow-wrap:anywhere}
+#raRoot .ra-meta{display:flex;align-items:center;gap:4px 7px;flex-wrap:wrap;margin-top:3px;font-size:12px;font-weight:450;color:var(--muted)}
+#raRoot .ra-badge{display:inline-block;border-radius:20px;padding:1px 7px;font-size:11px;font-weight:700;line-height:1.45;border:1px solid}
+#raRoot .ra-young{color:#c5e5fc;background:#172c40;border-color:#527d9e}
+#raRoot .ra-old{color:#f6e3ad;background:#2a2719;border-color:#8e805c}
+#raRoot .ra-table .ra-main b{font:700 23px/1.1 Fraunces,Georgia,serif;color:#fff}
+#raRoot .ra-secondary b,#raRoot .ra-offense b,#raRoot .ra-idp b{font-size:14px;font-weight:600;color:var(--ink)}
+#raRoot .ra-diffinner{display:flex;align-items:center;gap:8px}
+@media(min-width:1181px){#raRoot .ra-diffinner{padding-right:16px}}
+#raRoot .ra-track{position:relative;display:block;flex:1;min-width:0;height:10px;border-radius:3px;background:#263247}
+#raRoot .ra-track i{position:absolute;top:0;bottom:0;display:block;border-radius:2px}
+#raRoot .ra-track::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;transform:translateX(-1px);background:#f3f6fb}
+#raRoot .ra-younger{background:var(--young)}
+#raRoot .ra-older{background:var(--gold)}
+#raRoot .ra-delta{flex:none;width:34px;text-align:right;font-size:12.5px;font-weight:600;color:var(--slate)}
+#raRoot .ra-person{display:block;overflow-wrap:break-word}
+#raRoot .ra-person b{display:block;font-size:12.5px;font-weight:600}
+#raRoot .ra-person small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+#raRoot .ra-mobile,#raRoot .ra-mobilelabel{display:none}
+#raRoot .ra-method{margin-top:4px}
+#raRoot .ra-method summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:13px;font-weight:650;color:var(--slate);list-style:none}
+#raRoot .ra-method summary::-webkit-details-marker{display:none}
+#raRoot .ra-method summary::before{content:"+";color:var(--gold);font-size:16px}
+#raRoot .ra-method[open] summary::before{content:"−"}
+#raRoot .ra-method p{font-size:13px;line-height:1.6;color:var(--slate);margin-bottom:9px;max-width:100ch}
+#raRoot .ra-method b{color:var(--ink)}
+#raRoot .ra-empty{text-align:center;color:var(--slate);padding:28px}
+#raRoot .ra-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* Seven tiles: six existing franchise stats plus average age. */
+@media(min-width:1181px){
+ #nfRoot .kpis.agekpis{grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+ #nfRoot .kpis.agekpis .kpi{padding:12px 10px}
+}
+#nfRoot a.agekpi{display:block;text-decoration:none;color:inherit;border-color:#527d9e}
+#nfRoot a.agekpi:hover{background:#17263a;border-color:#a9d6f8}
+#nfRoot .agekpi .kl,#nfRoot .agekpi .kv{color:#b4d8f6}
+
+@media(max-width:1180px){
+ #raRoot .ra-table,#raRoot .ra-table tbody{display:block}
+ #raRoot .ra-table colgroup,#raRoot .ra-table thead{display:none}
+ #raRoot .ra-table tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ #raRoot .ra-table tbody tr,#raRoot .ra-table tbody tr:hover{
+   display:grid;grid-template-columns:repeat(12,minmax(0,1fr));min-width:0;
+   grid-template-areas:
+     "rank team team team team team team team team main main main"
+     "diff diff diff diff diff diff diff diff diff diff diff diff"
+     "secondary secondary secondary secondary off off off off idp idp idp idp"
+     "youngest youngest youngest youngest youngest youngest oldest oldest oldest oldest oldest oldest";
+   background:var(--deep);border:1px solid var(--line);border-radius:11px;padding:12px;gap:10px 0;
+ }
+ #raRoot .ra-table tbody td,#raRoot .ra-table tbody th{padding:0;border:0;min-width:0}
+ #raRoot .ra-table .ra-rank{grid-area:rank;align-self:center;font-size:17px}
+ #raRoot .ra-table .ra-team{grid-area:team}
+ #raRoot .ra-table .ra-main{grid-area:main;text-align:right;align-self:center}
+ #raRoot .ra-main .ra-mobilelabel{font-size:11px}
+ #raRoot .ra-diff{grid-area:diff}
+ #raRoot .ra-secondary{grid-area:secondary}
+ #raRoot .ra-offense{grid-area:off}
+ #raRoot .ra-idp{grid-area:idp}
+ #raRoot .ra-secondary,#raRoot .ra-offense,#raRoot .ra-idp{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line)!important;padding-top:9px!important}
+ #raRoot .ra-secondary{padding-right:8px!important}
+ #raRoot .ra-offense{justify-content:center}
+ #raRoot .ra-idp{justify-content:flex-end}
+ #raRoot .ra-youngest{grid-area:youngest;padding-right:8px!important}
+ #raRoot .ra-oldest{grid-area:oldest}
+ #raRoot .ra-mobilelabel{display:block;font-size:12px;color:var(--muted);font-weight:450;line-height:1.3}
+ #raRoot .ra-desktop{display:none}
+ #raRoot .ra-mobile{display:block;font-size:12px;line-height:1.4;color:var(--slate);overflow-wrap:break-word}
+ #raRoot .ra-mobile small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+ #raRoot .ra-mobile b{color:var(--ink);font-weight:650}
+}
+
+@media(max-width:650px){
+ #ds-page-franchise>.ds-subtabs{gap:6px}
+ #ds-page-franchise>.ds-subtabs .ds-subtab{padding:7px 10px;min-height:44px;font-size:12.5px}
+ #raRoot{gap:12px}
+ #raRoot .ra-panel{padding:12px}
+ #raRoot .ra-introtop{align-items:center;flex-direction:row;justify-content:space-between;gap:8px}
+ #raRoot .ra-eyebrow,#raRoot .ra-introtop p,#raRoot .ra-summary-wide{display:none}
+ #raRoot h2{font-size:22px;margin:0;white-space:nowrap}
+ #raRoot .ra-toggle{display:inline-flex;flex:none}
+ #raRoot .ra-toggle button{padding:0 9px;font-size:12px}
+ #raRoot .ra-summary{gap:6px;margin-top:10px}
+ #raRoot .ra-stat{padding:8px}
+ #raRoot .ra-label{font-size:11px;letter-spacing:0;line-height:1.3}
+ #raRoot .ra-stat>b{font-size:25px}
+ #raRoot .ra-stat>b small{display:none}
+ #raRoot .ra-sub{font-size:12px;line-height:1.3}
+ #raRoot .ra-board{padding:0;background:transparent;border:0}
+ #raRoot .ra-toolbar{align-items:stretch;flex-direction:column;gap:10px}
+ #raRoot .ra-sortlabel{width:100%;order:-1}
+ #raRoot .ra-sortlabel select{flex:1;min-width:0;font-size:16px}
+ #raRoot .ra-legend{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px 8px;font-size:12px}
+ #raRoot .ra-desktop-inline{display:none}
+ #raRoot .ra-legend>span{gap:5px}
+ 
+ #raRoot .ra-table tbody{grid-template-columns:minmax(0,1fr);gap:10px}
+ #raRoot .ra-team img{width:34px;height:34px}
+ #raRoot .ra-team a{gap:8px}
+ #raRoot .ra-secondary b,#raRoot .ra-offense b,#raRoot .ra-idp b{font-size:13px}
+ #raRoot .ra-secondary,#raRoot .ra-offense,#raRoot .ra-idp{gap:4px}
+ #raRoot .ra-mobilelabel{font-size:11.5px}
+ #raRoot .ra-method{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:0 12px;margin-top:10px}
+ #nfRoot .kpis.agekpis>.kpi:last-child{grid-column:1/-1}
+}
