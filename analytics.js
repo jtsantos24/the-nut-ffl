@@ -5,7 +5,7 @@
     // TODO: Replace ANALYTICS_SITE_ID_TODO with the GoatCounter account name only
     // (the subdomain in https://ACCOUNT.goatcounter.com), then bump ?v= in index.html.
     // Until then, analytics is completely disabled.
-    var ANALYTICS_SITE_ID = "ANALYTICS_SITE_ID_TODO";
+    var ANALYTICS_SITE_ID = "thenutfriends";
 
     if (location.hostname !== "www.thenutfriends.com" && location.hostname !== "thenutfriends.com") return;
     if (ANALYTICS_SITE_ID === "ANALYTICS_SITE_ID_TODO") return;
