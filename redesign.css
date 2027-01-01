@@ -2559,3 +2559,50 @@ video.nut-video-failed {
   flex-shrink: 0;
   box-sizing: border-box;
 }
+
+
+/* Header social links */
+.ds-topbar-right .ds-chip {
+  min-height: 44px;
+  min-width: 44px;
+  box-sizing: border-box;
+  justify-content: center;
+  white-space: nowrap;
+}
+.ds-topbar-right a.ds-social-chip,
+.ds-topbar-right a.ds-social-chip:visited {
+  color: var(--ds-ink);
+  text-decoration: none;
+  line-height: normal;
+  flex: none;
+}
+.ds-topbar-right a.ds-social-chip:hover,
+.ds-topbar-right a.ds-social-chip:focus-visible {
+  border-color: var(--ds-gold);
+}
+.ds-topbar-right .ds-social-chip svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+@media (max-width: 1200px) {
+  .ds-topbar-right .ds-social-chip .ds-social-label {
+    display: none;
+  }
+  .ds-topbar-right a.ds-social-chip {
+    width: 44px;
+    min-width: 44px;
+    padding: 0 !important;
+  }
+  .ds-topbar-right .ds-social-chip svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+@media (max-width: 960px) {
+  .ds-topbar-right {
+    justify-content: flex-end;
+  }
+}
